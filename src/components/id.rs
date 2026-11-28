@@ -5,14 +5,12 @@ use strum::IntoStaticStr;
 use crate::app::action::Action;
 
 /// Header tabs in display order; index is used for tab navigation and shortcuts
-pub const TABS: [ComponentId; 8] = [
+pub const TABS: [ComponentId; 6] = [
     ComponentId::Overview,
     ComponentId::Connections,
     ComponentId::Proxies,
-    ComponentId::ProxyProviders,
-    ComponentId::Logs,
     ComponentId::Rules,
-    ComponentId::RuleProviders,
+    ComponentId::Logs,
     ComponentId::Config,
 ];
 
@@ -25,10 +23,8 @@ pub enum ComponentId {
     Overview,
     Connections,
     Proxies,
-    ProxyProviders,
     Logs,
     Rules,
-    RuleProviders,
     Config,
     Filter,
     Popup(PopupId),
@@ -50,13 +46,7 @@ impl FromStr for ComponentId {
 
 impl ComponentId {
     pub fn supports_filter(self) -> bool {
-        matches!(
-            self,
-            ComponentId::Connections
-                | ComponentId::Logs
-                | ComponentId::Rules
-                | ComponentId::RuleProviders
-        )
+        matches!(self, ComponentId::Connections | ComponentId::Logs | ComponentId::Rules)
     }
 
     pub fn short_name(self) -> Option<&'static str> {
@@ -64,10 +54,8 @@ impl ComponentId {
             ComponentId::Overview => Some("View"),
             ComponentId::Connections => Some("Conn"),
             ComponentId::Proxies => Some("Pxy"),
-            ComponentId::ProxyProviders => Some("Pxy-Pr"),
             ComponentId::Logs => Some("Log"),
             ComponentId::Rules => Some("Rule"),
-            ComponentId::RuleProviders => Some("R-Pr"),
             ComponentId::Config => Some("Cfg"),
             _ => Some(self.full_name()),
         }

@@ -992,16 +992,12 @@ fn test_config_ui_startup_tab_accepts_tab_display_names() {
         ("Overview", ComponentId::Overview),
         ("Connections", ComponentId::Connections),
         ("Proxies", ComponentId::Proxies),
-        ("ProxyProviders", ComponentId::ProxyProviders),
         ("Logs", ComponentId::Logs),
         ("Rules", ComponentId::Rules),
-        ("RuleProviders", ComponentId::RuleProviders),
         ("Config", ComponentId::Config),
-        ("proxyproviders", ComponentId::ProxyProviders),
         ("LOGS", ComponentId::Logs),
         ("View", ComponentId::Overview),
         ("Cfg", ComponentId::Config),
-        ("pxy-pr", ComponentId::ProxyProviders),
     ];
 
     for (startup_tab, expected) in cases {
@@ -1024,7 +1020,18 @@ ui:
 
 #[test]
 fn test_config_ui_startup_tab_rejects_non_tab_values() {
-    for startup_tab in ["filter", "Help", "nope", "proxy-providers", ""] {
+    for startup_tab in [
+        "filter",
+        "Help",
+        "nope",
+        "proxy-providers",
+        "",
+        "ProxyProviders",
+        "RuleProviders",
+        "proxyproviders",
+        "Pxy-Pr",
+        "R-Pr",
+    ] {
         let cfg_path = TempFile::new(temp_config_path());
         let custom_config = format!(
             r#"

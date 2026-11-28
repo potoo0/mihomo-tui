@@ -249,18 +249,14 @@ fn tab_name(id: ComponentId, mode: TabNameMode) -> std::borrow::Cow<'static, str
         (ComponentId::Overview, TabNameMode::Full) => "tabs.overview",
         (ComponentId::Connections, TabNameMode::Full) => "tabs.connections",
         (ComponentId::Proxies, TabNameMode::Full) => "tabs.proxies",
-        (ComponentId::ProxyProviders, TabNameMode::Full) => "tabs.proxy_providers",
         (ComponentId::Logs, TabNameMode::Full) => "tabs.logs",
         (ComponentId::Rules, TabNameMode::Full) => "tabs.rules",
-        (ComponentId::RuleProviders, TabNameMode::Full) => "tabs.rule_providers",
         (ComponentId::Config, TabNameMode::Full) => "tabs.config",
         (ComponentId::Overview, TabNameMode::Short) => "tabs.short.overview",
         (ComponentId::Connections, TabNameMode::Short) => "tabs.short.connections",
         (ComponentId::Proxies, TabNameMode::Short) => "tabs.short.proxies",
-        (ComponentId::ProxyProviders, TabNameMode::Short) => "tabs.short.proxy_providers",
         (ComponentId::Logs, TabNameMode::Short) => "tabs.short.logs",
         (ComponentId::Rules, TabNameMode::Short) => "tabs.short.rules",
-        (ComponentId::RuleProviders, TabNameMode::Short) => "tabs.short.rule_providers",
         (ComponentId::Config, TabNameMode::Short) => "tabs.short.config",
         _ => return std::borrow::Cow::Borrowed(id.full_name()),
     };
@@ -410,7 +406,7 @@ mod tests {
 
     #[test]
     fn visible_tabs_clips_short_tabs_when_short_width_does_not_fit() {
-        let selected = 6;
+        let selected = TABS.len() - 1;
         let (mode, range) = visible_tabs(tabs_short_width() - 1, selected);
 
         assert_eq!(mode, TabNameMode::Short);

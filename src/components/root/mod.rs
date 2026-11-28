@@ -30,10 +30,9 @@ use crate::components::logs::LogsComponent;
 use crate::components::msg_box::MsgBoxComponent;
 use crate::components::overview::OverviewComponent;
 use crate::components::proxies::{
-    ProxiesComponent, ProxyDetailComponent, ProxyInspectComponent, ProxySettingComponent,
+    ProxiesComponent, ProxyDetailComponent, ProxyInspectComponent, ProxyProviderDetailComponent,
+    ProxySettingComponent,
 };
-use crate::components::proxy_providers::{ProxyProviderDetailComponent, ProxyProvidersComponent};
-use crate::components::rule_providers::RuleProvidersComponent;
 use crate::components::rules::RulesComponent;
 use crate::components::updates::UpdatesComponent;
 use crate::components::{
@@ -107,10 +106,8 @@ impl RootComponent {
                 Box::new(ConnectionsComponent::new(&ctx, self.connections.conns_rx())?)
             }
             ComponentId::Proxies => Box::new(ProxiesComponent::new(&ctx)?),
-            ComponentId::ProxyProviders => Box::new(ProxyProvidersComponent::new(&ctx)?),
             ComponentId::Logs => Box::new(LogsComponent::new(&ctx)),
-            ComponentId::Rules => Box::new(RulesComponent::new(&ctx)),
-            ComponentId::RuleProviders => Box::new(RuleProvidersComponent::new(&ctx)),
+            ComponentId::Rules => Box::new(RulesComponent::new(&ctx)?),
             ComponentId::Config => Box::new(CoreConfigComponent::new(&ctx)),
             ComponentId::Filter => Box::new(FilterComponent::new(&ctx)),
             ComponentId::Popup(id) => self.create_popup(id, &ctx)?,
@@ -333,8 +330,11 @@ impl Component for RootComponent {
             }
             KeyCode::Char(c) if c.is_ascii_digit() => {
                 let index = (c as u8 - b'0') as usize;
-                if let Some(component_id) = TABS.get(index.saturating_sub(1)) {
-                    self.ctx.actions.send(Action::TabSwitch(*component_id))?;
+                if self.popups.is_empty()
+                    && let Some(tab) =
+                        index.checked_sub(1).and_then(|index| TABS.get(index)).copied()
+                {
+                    return Ok(Some(Action::TabSwitch(tab)));
                 }
                 return Ok(None);
             }

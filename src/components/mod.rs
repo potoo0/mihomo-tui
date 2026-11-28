@@ -12,10 +12,9 @@ mod logs;
 mod msg_box;
 mod overview;
 mod proxies;
-mod proxy_providers;
 mod root;
-mod rule_providers;
 mod rules;
+mod sub_tab;
 mod updates;
 
 use anyhow::Result;
@@ -26,6 +25,7 @@ use ratatui::layout::Rect;
 pub use self::context::ComponentContext;
 pub use self::id::{ComponentId, FocusTarget, PopupId, TABS};
 pub use self::root::RootComponent;
+use self::sub_tab::SubTabComponent;
 use crate::app::action::Action;
 use crate::ui::shortcut::Shortcut;
 

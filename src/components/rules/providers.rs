@@ -6,22 +6,20 @@ use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::{Margin, Rect};
-use ratatui::prelude::{Color, Line, Modifier, Span, Style, Stylize};
-use ratatui::widgets::{Block, BorderType, Cell, Row, Table, TableState};
-use throbber_widgets_tui::{BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
+use ratatui::prelude::{Color, Modifier, Style, Stylize};
+use ratatui::widgets::{Cell, Row, Table, TableState};
+use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::{debug, error, info};
 
 use crate::api::Api;
 use crate::app::action::Action;
-use crate::components::{Component, ComponentContext, ComponentId, ComponentIdentity, FocusTarget};
+use crate::components::{ComponentContext, FocusTarget, SubTabComponent};
 use crate::shortcut;
 use crate::store::rules::{RULE_PROVIDER_COLS, RuleProviders};
-use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
-use crate::ui::shortcut::{Fragment, Shortcut};
-use crate::ui::symbols::arrow;
+use crate::ui::shortcut::Shortcut;
 use crate::utils::columns::filter_placeholder;
 use crate::utils::filter::FilterPattern;
 
@@ -170,17 +168,7 @@ impl RuleProvidersComponent {
         }
         let label =
             if self.loading.load(Ordering::Relaxed) { "status.loading" } else { "status.updating" };
-        let symbol = Throbber::default()
-            .label(rust_i18n::t!(label))
-            .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_set(BRAILLE_SIX)
-            .use_type(WhichUse::Spin);
-        frame.render_stateful_widget(
-            symbol,
-            Rect::new(area.right().saturating_sub(12), area.y, 11, 1),
-            &mut self.throbber,
-        );
+        super::render_status(frame, area, label, &mut self.throbber);
     }
 
     fn render_table(&mut self, frame: &mut Frame, area: Rect) {
@@ -199,20 +187,11 @@ impl RuleProvidersComponent {
         *self.table_state.selected_mut() =
             self.navigator.focused.map(|v| v.saturating_sub(self.navigator.scroller.pos()));
 
-        let title_line = Line::from(vec![
-            Span::raw(TOP_TITLE_LEFT),
-            Span::raw(rust_i18n::t!("tabs.rule_providers")),
-            Span::raw(" ("),
-            Span::styled(
-                self.navigator.focused.map(|i| (i + 1).to_string()).unwrap_or("-".into()),
-                Color::LightCyan,
-            ),
-            Span::raw("/"),
-            Span::styled(self.navigator.scroller.content_length().to_string(), Color::Cyan),
-            Span::raw(")"),
-            Span::raw(TOP_TITLE_RIGHT),
-        ]);
-        let block = Block::bordered().border_type(BorderType::Rounded).title(title_line);
+        let block = super::sub_tab_block(
+            super::RuleSubTab::Providers,
+            self.navigator.focused,
+            self.navigator.scroller.content_length(),
+        );
         let header = RULE_PROVIDER_COLS
             .iter()
             .map(|def| def.col.title)
@@ -244,35 +223,23 @@ impl Drop for RuleProvidersComponent {
     }
 }
 
-impl ComponentIdentity for RuleProvidersComponent {
-    fn id(&self) -> ComponentId {
-        ComponentId::RuleProviders
-    }
-}
-
-impl Component for RuleProvidersComponent {
+impl SubTabComponent for RuleProvidersComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
-        vec![
-            Shortcut::new(vec![
-                Fragment::key(arrow::UP),
-                Fragment::sep("/"),
-                Fragment::key("PgUp"),
-                Fragment::sep("/"),
-                Fragment::key("g"),
-                Fragment::label("shortcuts.nav"),
-                Fragment::key("G"),
-                Fragment::sep("/"),
-                Fragment::key("PgDn"),
-                Fragment::sep("/"),
-                Fragment::key(arrow::DOWN),
-            ]),
-            shortcut!("refresh", 0),
-            shortcut!("update", 0),
-        ]
+        vec![super::navigation_shortcut(), shortcut!("refresh", 0), shortcut!("update", 0)]
     }
 
     fn start(&mut self) -> Result<()> {
         self.load_rule_providers()
+    }
+
+    fn activate(&mut self) -> Result<Option<Action>> {
+        let pattern =
+            self.filter_pattern.lock().unwrap().as_ref().map(|pattern| pattern.raw().into());
+        debug!("activate subtab, current filter pattern={pattern:?}");
+        self.action_tx.send(Action::FilterPlaceholder(filter_placeholder(
+            RULE_PROVIDER_COLS.iter().map(|col| &col.col),
+        )))?;
+        Ok(Some(Action::FilterSet(pattern)))
     }
 
     fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {
@@ -307,19 +274,7 @@ impl Component for RuleProvidersComponent {
                 *self.filter_pattern.lock().unwrap() = pattern.and_then(FilterPattern::new);
                 self.filter_pattern_changed = true;
             }
-            Action::TabSwitch(to) if to == self.id() => {
-                let pattern = self
-                    .filter_pattern
-                    .lock()
-                    .unwrap()
-                    .as_ref()
-                    .map(|pattern| pattern.raw().into());
-                debug!("handle Action::TabSwitch, current filter pattern={pattern:?}");
-                self.action_tx.send(Action::FilterPlaceholder(filter_placeholder(
-                    RULE_PROVIDER_COLS.iter().map(|col| &col.col),
-                )))?;
-                return Ok(Some(Action::FilterSet(pattern)));
-            }
+
             _ => {}
         }
 

@@ -14,8 +14,6 @@ tabs.short.connections: 连接
 tabs.short.logs: 日志
 tabs.short.overview: 概览
 tabs.short.proxies: 代理
-tabs.short.proxy_providers: 订阅
-tabs.short.rule_providers: 规则集
 tabs.short.rules: 规则
 
 titles.actions: 操作
@@ -72,7 +70,7 @@ status.live: 实时
 status.loading: 加载中
 status.paused: 暂停
 status.querying: 查询中
-status.refreshing: 刷新中…
+status.refreshing: 刷新中...
 status.testing: 测试中
 status.unknown: 未知
 status.updating: 更新中
@@ -169,6 +167,7 @@ help.common.page_navigation: 向上 / 向下翻页
 help.common.quit_or_close_help: 退出主界面 / 关闭帮助
 help.common.quit_program: 退出程序
 help.common.switch_tab: 切换页签
+help.common.switch_subtab: 切换子页 / 面板
 help.common.vertical_navigation: 上下移动
 help.config.discard_changes: 放弃修改并重新加载
 help.config.execute: 执行选中操作 / 确认
@@ -243,8 +242,8 @@ help.section.input_box: 输入框
 help.section.logs: '# 日志'
 help.section.proxies: '# 代理'
 help.section.proxy_detail: '## 代理详情'
-help.section.proxy_providers: '# 订阅'
-help.section.rule_providers: '# 规则集合'
+help.section.proxy_providers: '## 订阅'
+help.section.rule_providers: '## 规则集合'
 help.section.rules: '# 规则'
 help.version: 版本
 
@@ -295,3 +294,4 @@ shortcuts.width: 宽度
 shortcuts.width_short: 宽
 shortcuts.yank: 粘贴
 shortcuts.yes: 确定
+shortcuts.tab: tab

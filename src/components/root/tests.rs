@@ -6,8 +6,9 @@ use tokio::sync::mpsc::{self, unbounded_channel};
 
 use super::*;
 use crate::app::RenderScheduler;
-use crate::components::proxies::{ProxiesComponent, ProxyDetailComponent};
-use crate::components::proxy_providers::{ProxyProviderDetailComponent, ProxyProvidersComponent};
+use crate::components::proxies::{
+    ProxiesComponent, ProxyDetailComponent, ProxyProviderDetailComponent,
+};
 use crate::config::ProxySortConfig;
 use crate::models::sort::{ProxySortField, SortDir};
 use crate::store::proxy::{Proxies, ProxyDetailSetting, ProxyProviders};
@@ -43,10 +44,11 @@ fn popup_factory_matches_requested_id() {
     }
 }
 
-#[test]
-fn closing_proxy_detail_keeps_proxies_store_while_tab_exists() {
+#[tokio::test]
+async fn closing_proxy_detail_keeps_proxies_store_while_tab_exists() {
     let (mut root, mut rx) = test_root();
-    let proxies = ProxiesComponent::new(&root.ctx).unwrap();
+    let mut proxies = ProxiesComponent::new(&root.ctx).unwrap();
+    proxies.start().unwrap();
     root.components.insert(ComponentId::Proxies, Box::new(proxies));
 
     let detail_id = ComponentId::Popup(PopupId::ProxyDetail);
@@ -60,10 +62,11 @@ fn closing_proxy_detail_keeps_proxies_store_while_tab_exists() {
     assert!(root.ctx.stores.get::<Proxies>().is_ok());
 }
 
-#[test]
-fn destroying_proxies_tab_releases_proxies_store() {
+#[tokio::test]
+async fn destroying_proxies_tab_releases_proxies_store() {
     let (mut root, _rx) = test_root();
-    let proxies = ProxiesComponent::new(&root.ctx).unwrap();
+    let mut proxies = ProxiesComponent::new(&root.ctx).unwrap();
+    proxies.start().unwrap();
     root.components.insert(ComponentId::Proxies, Box::new(proxies));
     assert!(root.ctx.stores.get::<Proxies>().is_ok());
 
@@ -73,10 +76,11 @@ fn destroying_proxies_tab_releases_proxies_store() {
     assert!(root.ctx.stores.get::<Proxies>().is_err());
 }
 
-#[test]
-fn destroying_proxies_tab_keeps_detail_sort_setting() {
+#[tokio::test]
+async fn destroying_proxies_tab_keeps_detail_sort_setting() {
     let (mut root, _rx) = test_root();
-    let proxies = ProxiesComponent::new(&root.ctx).unwrap();
+    let mut proxies = ProxiesComponent::new(&root.ctx).unwrap();
+    proxies.start().unwrap();
     root.components.insert(ComponentId::Proxies, Box::new(proxies));
 
     let detail = root.ctx.stores.get::<ProxyDetailSetting>().unwrap();
@@ -94,11 +98,13 @@ fn destroying_proxies_tab_keeps_detail_sort_setting() {
     );
 }
 
-#[test]
-fn closing_proxy_provider_detail_keeps_providers_store_while_tab_exists() {
+#[tokio::test]
+async fn closing_proxy_provider_detail_keeps_providers_store_while_tab_exists() {
     let (mut root, mut rx) = test_root();
-    let providers = ProxyProvidersComponent::new(&root.ctx).unwrap();
-    root.components.insert(ComponentId::ProxyProviders, Box::new(providers));
+    let mut providers = ProxiesComponent::new(&root.ctx).unwrap();
+    providers.start().unwrap();
+    providers.handle_key_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)).unwrap();
+    root.components.insert(ComponentId::Proxies, Box::new(providers));
 
     let detail_id = ComponentId::Popup(PopupId::ProxyProviderDetail);
     root.components
@@ -108,20 +114,22 @@ fn closing_proxy_provider_detail_keeps_providers_store_while_tab_exists() {
     dispatch(&mut root, &mut rx, PopupId::ProxyProviderDetail.close_action());
 
     assert!(!root.components.contains_key(&detail_id));
-    assert!(root.components.contains_key(&ComponentId::ProxyProviders));
+    assert!(root.components.contains_key(&ComponentId::Proxies));
     assert!(root.ctx.stores.get::<ProxyProviders>().is_ok());
 }
 
-#[test]
-fn destroying_proxy_providers_tab_releases_providers_store() {
+#[tokio::test]
+async fn destroying_proxy_providers_tab_releases_providers_store() {
     let (mut root, _rx) = test_root();
-    let providers = ProxyProvidersComponent::new(&root.ctx).unwrap();
-    root.components.insert(ComponentId::ProxyProviders, Box::new(providers));
+    let mut providers = ProxiesComponent::new(&root.ctx).unwrap();
+    providers.start().unwrap();
+    providers.handle_key_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)).unwrap();
+    root.components.insert(ComponentId::Proxies, Box::new(providers));
     assert!(root.ctx.stores.get::<ProxyProviders>().is_ok());
 
-    root.destroy_component(ComponentId::ProxyProviders);
+    root.destroy_component(ComponentId::Proxies);
 
-    assert!(!root.components.contains_key(&ComponentId::ProxyProviders));
+    assert!(!root.components.contains_key(&ComponentId::Proxies));
     assert!(root.ctx.stores.get::<ProxyProviders>().is_err());
 }
 
@@ -305,4 +313,138 @@ async fn version_refresh_still_runs_after_updates_popup_is_released() {
         .await
         .unwrap();
     assert!(!root.components.contains_key(&ComponentId::Popup(PopupId::Updates)));
+}
+
+#[test]
+fn numbers_follow_top_level_order_and_zero_is_not_a_tab() {
+    let (mut root, _rx) = test_root();
+    for (index, tab) in TABS.iter().copied().enumerate() {
+        let key = KeyEvent::new(KeyCode::Char(char::from(b'1' + index as u8)), KeyModifiers::NONE);
+        let action = root.handle_key_event(key).unwrap();
+        assert!(matches!(action, Some(Action::TabSwitch(id)) if id == tab));
+    }
+    for number in ['0', '9'] {
+        assert!(
+            root.handle_key_event(KeyEvent::new(KeyCode::Char(number), KeyModifiers::NONE))
+                .unwrap()
+                .is_none()
+        );
+    }
+}
+
+#[test]
+fn filter_focus_exclusively_handles_keys_until_enter_or_escape() {
+    struct PageObserver {
+        keys: Arc<Mutex<Vec<KeyEvent>>>,
+        patterns: Arc<Mutex<Vec<Option<String>>>>,
+    }
+
+    impl ComponentIdentity for PageObserver {
+        fn id(&self) -> ComponentId {
+            ComponentId::Logs
+        }
+    }
+
+    impl Component for PageObserver {
+        fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {
+            self.keys.lock().unwrap().push(key);
+            Ok(None)
+        }
+
+        fn update(&mut self, action: Action) -> Result<Option<Action>> {
+            if let Action::FilterChanged(pattern) = action {
+                self.patterns.lock().unwrap().push(pattern);
+            }
+            Ok(None)
+        }
+
+        fn draw(&mut self, _frame: &mut Frame, _area: Rect) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    for exit in [KeyCode::Enter, KeyCode::Esc] {
+        let (mut root, mut rx) = test_root();
+        let keys = Arc::new(Mutex::new(Vec::new()));
+        let patterns = Arc::new(Mutex::new(Vec::new()));
+        root.components.insert(
+            ComponentId::Logs,
+            Box::new(PageObserver { keys: Arc::clone(&keys), patterns: Arc::clone(&patterns) }),
+        );
+        dispatch(&mut root, &mut rx, Action::Focus(FocusTarget::Filter));
+
+        for key in [
+            KeyEvent::from(KeyCode::Char('q')),
+            KeyEvent::from(KeyCode::Char('?')),
+            KeyEvent::from(KeyCode::Char('3')),
+            KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT),
+            KeyEvent::from(KeyCode::Tab),
+            KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT),
+        ] {
+            assert!(root.handle_key_event(key).unwrap().is_none());
+            assert_eq!(root.focused, Some(FocusTarget::Filter));
+            assert!(rx.try_recv().is_err());
+        }
+        assert!(keys.lock().unwrap().is_empty());
+        assert_eq!(root.current_tab, ComponentId::Logs);
+        assert!(root.popups.is_empty());
+        // The real filter must receive the text, rather than root simply dropping keys.
+        dispatch(&mut root, &mut rx, Action::Tick);
+        assert_eq!(*patterns.lock().unwrap(), [Some("q?3L".into())]);
+
+        let action = root.handle_key_event(KeyEvent::from(exit)).unwrap().unwrap();
+        assert!(matches!(action, Action::Unfocus(FocusTarget::Filter)));
+        dispatch(&mut root, &mut rx, action);
+        assert_eq!(root.focused, None);
+        assert!(keys.lock().unwrap().is_empty());
+
+        let key = KeyEvent::from(KeyCode::Char('x'));
+        assert!(root.handle_key_event(key).unwrap().is_none());
+        assert_eq!(*keys.lock().unwrap(), [key]);
+    }
+}
+
+#[test]
+fn filter_focus_preserves_page_shortcuts() {
+    struct FooterObserver(Arc<Mutex<Vec<Shortcut>>>);
+
+    impl ComponentIdentity for FooterObserver {
+        fn id(&self) -> ComponentId {
+            ComponentId::Footer
+        }
+    }
+
+    impl Component for FooterObserver {
+        fn update(&mut self, action: Action) -> Result<Option<Action>> {
+            if let Action::Shortcuts(shortcuts) = action {
+                *self.0.lock().unwrap() = shortcuts;
+            }
+            Ok(None)
+        }
+
+        fn draw(&mut self, _frame: &mut Frame, _area: Rect) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    for exit in [KeyCode::Enter, KeyCode::Esc] {
+        let (mut root, mut rx) = test_root();
+        let received = Arc::new(Mutex::new(Vec::new()));
+        root.components
+            .insert(ComponentId::Footer, Box::new(FooterObserver(Arc::clone(&received))));
+        // Establish the current page's footer through root's normal action handling.
+        dispatch(&mut root, &mut rx, Action::TabSwitch(ComponentId::Logs));
+        let page_shortcuts = received.lock().unwrap().clone();
+        assert!(!page_shortcuts.is_empty());
+
+        dispatch(&mut root, &mut rx, Action::Focus(FocusTarget::Filter));
+        assert_eq!(root.focused, Some(FocusTarget::Filter));
+        assert_eq!(*received.lock().unwrap(), page_shortcuts);
+
+        let action = root.handle_key_event(KeyEvent::from(exit)).unwrap().unwrap();
+        assert!(matches!(action, Action::Unfocus(FocusTarget::Filter)));
+        dispatch(&mut root, &mut rx, action);
+        assert_eq!(root.focused, None);
+        assert_eq!(*received.lock().unwrap(), page_shortcuts);
+    }
 }

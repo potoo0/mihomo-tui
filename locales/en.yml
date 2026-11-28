@@ -14,8 +14,6 @@ tabs.short.connections: Conn
 tabs.short.logs: Log
 tabs.short.overview: View
 tabs.short.proxies: Pxy
-tabs.short.proxy_providers: Pxy-Pr
-tabs.short.rule_providers: R-Pr
 tabs.short.rules: Rule
 
 titles.actions: actions
@@ -169,6 +167,7 @@ help.common.page_navigation: page up, down
 help.common.quit_or_close_help: Quit from the main view / close help
 help.common.quit_program: Quit program
 help.common.switch_tab: switch to tab
+help.common.switch_subtab: switch subtabs / panes
 help.common.vertical_navigation: vertical navigation where available
 help.config.discard_changes: discard changes and reload config
 help.config.execute: execute focused action / confirm
@@ -243,8 +242,8 @@ help.section.input_box: input box
 help.section.logs: '# Logs (Log)'
 help.section.proxies: '# Proxies (Pxy)'
 help.section.proxy_detail: '## Proxy Detail'
-help.section.proxy_providers: '# ProxyProviders (Pxy-Pr)'
-help.section.rule_providers: '# RuleProviders (R-Pr)'
+help.section.proxy_providers: '## ProxyProviders'
+help.section.rule_providers: '## RuleProviders'
 help.section.rules: '# Rules (Rule)'
 help.version: Version
 
@@ -295,3 +294,4 @@ shortcuts.width: width
 shortcuts.width_short: w
 shortcuts.yank: yank
 shortcuts.yes: 'yes'
+shortcuts.tab: tab

@@ -50,7 +50,7 @@ impl ProxyProviders {
 impl StoreLifecycle for ProxyProviders {
     fn disposition() -> StoreDisposition {
         StoreDisposition::RemoveIfNoOwners(&[
-            ComponentId::ProxyProviders,
+            ComponentId::Proxies,
             ComponentId::Popup(PopupId::ProxyProviderDetail),
         ])
     }

@@ -107,8 +107,8 @@ impl Component for FilterComponent {
     fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {
         match key.code {
             KeyCode::Enter | KeyCode::Esc => {
-                self.is_active = false;
                 self.send()?;
+                self.is_active = false;
                 return Ok(Some(Action::Unfocus(FocusTarget::Filter)));
             }
             _ => {

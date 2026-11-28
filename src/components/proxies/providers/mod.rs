@@ -8,27 +8,27 @@ use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::Color;
 use ratatui::symbols::bar;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
-use throbber_widgets_tui::{BLACK_CIRCLE, BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
+use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
 
-pub(super) use self::detail::ProxyProviderDetailComponent;
+pub(in crate::components) use self::detail::ProxyProviderDetailComponent;
 use crate::api::Api;
 use crate::app::action::Action;
-use crate::components::{Component, ComponentContext, ComponentId, ComponentIdentity};
+use crate::components::{ComponentContext, SubTabComponent};
 use crate::shortcut;
 use crate::store::hub::StoreRef;
 use crate::store::proxy::{ProviderView, ProxyProviderDetailSetting, ProxyProviders, ProxySetting};
-use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT, space_between_many};
+use crate::ui::layout::space_between_many;
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::{Fragment, Shortcut};
-use crate::ui::symbols::{arrow, key};
+use crate::ui::symbols::key;
 use crate::utils::byte_size::human_bytes;
 use crate::utils::time::format_timestamp;
 
@@ -182,35 +182,6 @@ impl ProxyProvidersComponent {
         Ok(())
     }
 
-    fn render_throbber(&mut self, frame: &mut Frame, area: Rect) {
-        if self.pending_test.load(Ordering::Relaxed) > 0 {
-            let symbol = Throbber::default()
-                .label(rust_i18n::t!("status.testing"))
-                .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_set(BLACK_CIRCLE)
-                .use_type(WhichUse::Spin);
-            frame.render_stateful_widget(
-                symbol,
-                Rect::new(area.right().saturating_sub(20), area.y, 9, 1),
-                &mut self.pending_test_throbber,
-            );
-        }
-        if self.loading.load(Ordering::Relaxed) {
-            let symbol = Throbber::default()
-                .label(rust_i18n::t!("status.loading"))
-                .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_set(BRAILLE_SIX)
-                .use_type(WhichUse::Spin);
-            frame.render_stateful_widget(
-                symbol,
-                Rect::new(area.right().saturating_sub(10), area.y, 9, 1),
-                &mut self.throbber,
-            );
-        }
-    }
-
     fn build_usage_line(view: &ProviderView, width: u16) -> Line<'_> {
         let bar_width = width.saturating_sub(8);
         let usage = (bar_width as f64 * view.usage_percent.unwrap_or_default() / 100f64) as usize;
@@ -308,15 +279,7 @@ impl ProxyProvidersComponent {
         let stores = self.stores.clone();
         stores.providers.read(|store| {
             store.with_view(|providers| {
-                let title_line = Line::from(vec![
-                    Span::raw(TOP_TITLE_LEFT),
-                    Span::raw(rust_i18n::t!("tabs.proxy_providers")),
-                    Span::raw(" ("),
-                    Span::styled(format!("{}", providers.len()), Color::LightCyan),
-                    Span::raw(")"),
-                    Span::raw(TOP_TITLE_RIGHT),
-                ]);
-                let block = Block::bordered().border_type(BorderType::Rounded).title(title_line);
+                let block = super::sub_tab_block(super::ProxySubTab::Providers, providers.len());
                 let area = block.inner(outer);
                 frame.render_widget(block, outer);
 
@@ -344,37 +307,15 @@ impl Drop for ProxyProvidersComponent {
     }
 }
 
-impl ComponentIdentity for ProxyProvidersComponent {
-    fn id(&self) -> ComponentId {
-        ComponentId::ProxyProviders
-    }
-}
-
-impl Component for ProxyProvidersComponent {
+impl SubTabComponent for ProxyProvidersComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
         vec![
-            Shortcut::new(vec![
-                Fragment::key(arrow::LEFT),
-                Fragment::sep("/"),
-                Fragment::key(arrow::UP),
-                Fragment::sep("/"),
-                Fragment::key("PgUp"),
-                Fragment::sep("/"),
-                Fragment::key("g"),
-                Fragment::label("shortcuts.nav"),
-                Fragment::key("G"),
-                Fragment::sep("/"),
-                Fragment::key("PgDn"),
-                Fragment::sep("/"),
-                Fragment::key(arrow::DOWN),
-                Fragment::sep("/"),
-                Fragment::key(arrow::RIGHT),
-            ]),
+            super::navigation_shortcut(),
             Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.detail")]),
             shortcut!("setting", 0),
             shortcut!("test", 0),
-            shortcut!("update", 0),
             shortcut!("refresh", 0),
+            shortcut!("update", 0),
         ]
     }
 
@@ -440,7 +381,13 @@ impl Component for ProxyProvidersComponent {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
         self.render_providers(frame, area);
-        self.render_throbber(frame, area);
+        super::render_status(
+            frame,
+            area,
+            self.loading.load(Ordering::Relaxed).then_some(&mut self.throbber),
+            (self.pending_test.load(Ordering::Relaxed) > 0)
+                .then_some(&mut self.pending_test_throbber),
+        );
         self.navigator.render(frame, area.inner(Margin::new(0, 1)));
 
         Ok(())
