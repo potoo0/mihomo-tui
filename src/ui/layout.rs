@@ -1,10 +1,12 @@
 use std::borrow::Cow;
 
 use const_format::concatcp;
-use ratatui::layout::{Constraint, Flex, Layout, Rect};
+use ratatui::Frame;
+use ratatui::layout::{Constraint, Flex, Layout, Margin, Rect};
 use ratatui::style::Style;
 use ratatui::symbols::line::{TOP_LEFT, TOP_RIGHT};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::Clear;
 
 pub const TOP_TITLE_LEFT: &str = concatcp!(TOP_RIGHT, " ");
 pub const TOP_TITLE_RIGHT: &str = concatcp!(" ", TOP_LEFT);
@@ -56,12 +58,14 @@ pub fn top_title_line<S: Into<Style>>(title: &'_ str, title_style: S) -> Line<'_
     ])
 }
 
-pub fn popup_area(area: Rect, percent_x: u16, percent_y: u16) -> Rect {
-    let vertical = Layout::vertical([Constraint::Percentage(percent_y)]).flex(Flex::Center);
-    let horizontal = Layout::horizontal([Constraint::Percentage(percent_x)]).flex(Flex::Center);
+/// Center and clear the popup, then return the area inside its outer margin.
+pub fn popup_area(frame: &mut Frame, area: Rect, width: Constraint, height: Constraint) -> Rect {
+    let vertical = Layout::vertical([height]).flex(Flex::Center);
+    let horizontal = Layout::horizontal([width]).flex(Flex::Center);
     let [area] = vertical.areas(area);
     let [area] = horizontal.areas(area);
-    area
+    frame.render_widget(Clear, area);
+    area.inner(Margin::new(2, 1))
 }
 
 pub fn space_between<'a>(width: u16, left: Span<'a>, right: Span<'a>) -> Line<'a> {
@@ -77,4 +81,37 @@ pub fn space_between_many<'a>(width: u16, left: Vec<Span<'a>>, right: Span<'a>) 
     spans.push(Span::raw(" ".repeat(space as usize)));
     spans.push(right);
     Line::from(spans)
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use ratatui::widgets::{Block, Paragraph};
+
+    use super::*;
+
+    #[test]
+    fn popup_clears_its_outer_margin_and_preserves_the_background_outside() {
+        let mut terminal = Terminal::new(TestBackend::new(80, 20)).unwrap();
+        let mut border = Rect::ZERO;
+        terminal
+            .draw(|frame| {
+                let area = frame.area();
+                frame.render_widget(Paragraph::new(vec![Line::from("x".repeat(80)); 20]), area);
+                border = popup_area(frame, area, Constraint::Max(64), Constraint::Max(15));
+                frame.render_widget(Block::bordered(), border);
+            })
+            .unwrap();
+
+        assert_eq!((border.width, border.height), (60, 13));
+        let buffer = terminal.backend().buffer();
+        assert_eq!(buffer[(border.x - 3, border.y)].symbol(), "x");
+        assert_eq!(buffer[(border.x - 2, border.y)].symbol(), " ");
+        assert_eq!(buffer[(border.x - 1, border.y)].symbol(), " ");
+        assert_eq!(buffer[(border.x, border.y - 1)].symbol(), " ");
+        assert_eq!(buffer[(border.x, border.y - 2)].symbol(), "x");
+        assert_eq!(buffer[(border.right(), border.y)].symbol(), " ");
+        assert_eq!(buffer[(border.x, border.bottom())].symbol(), " ");
+    }
 }

@@ -1,9 +1,9 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Margin, Rect};
+use ratatui::layout::{Constraint, Rect};
 use ratatui::prelude::{Color, Line, Span, Style};
-use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph, Wrap};
+use ratatui::widgets::{Block, BorderType, Padding, Paragraph, Wrap};
 
 use crate::app::message::{AppMessage, MsgBoxSize};
 use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT, popup_area};
@@ -44,11 +44,14 @@ impl MsgBoxComponent {
     }
 
     pub fn draw(&self, frame: &mut Frame, area: Rect) -> Result<()> {
-        let area = popup_area(area, self.size.percent_x, self.size.percent_y);
-        frame.render_widget(Clear, area); // clears out the background
+        let area = popup_area(
+            frame,
+            area,
+            Constraint::Percentage(self.size.percent_x),
+            Constraint::Percentage(self.size.percent_y),
+        );
 
         // content
-        let area = area.inner(Margin::new(2, 1));
         let title_line = Line::from(vec![
             Span::raw(TOP_TITLE_LEFT),
             Span::styled(self.icon, self.icon_style),

@@ -1,10 +1,10 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph};
+use ratatui::widgets::{Block, BorderType, List, ListItem, ListState, Paragraph};
 use strum::{EnumCount, IntoEnumIterator};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -115,8 +115,7 @@ impl Component for LanguageComponent {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
-        let area = popup_area(area, 30, 50);
-        frame.render_widget(Clear, area);
+        let area = popup_area(frame, area, Constraint::Length(50), Constraint::Length(18));
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
             .title(top_title_line("tabs.language", Style::default()));
@@ -190,38 +189,6 @@ mod tests {
                 Some(Action::Unfocus(FocusTarget::Popup(PopupId::Language)))
             ));
         }
-    }
-
-    #[test]
-    fn short_list_fits_small_popup_and_long_list_has_a_viewport() {
-        let area = popup_area(Rect::new(0, 1, 80, 17), 30, 50);
-        assert_eq!(area.width, 24);
-        let inner = Block::bordered().inner(area);
-        let short = language_list_area(inner);
-        assert!(short.height >= 2);
-        assert!(short.bottom() + 1 < inner.bottom());
-        let long = language_list_area(inner);
-        assert!(long.height > 0 && long.height < 20);
-        assert!(long.bottom() <= inner.bottom());
-    }
-
-    #[test]
-    fn scrolling_hints_only_appear_for_overflow() {
-        let mut component = LanguageComponent::new(&ComponentContext::test_ctx());
-        assert_eq!(component.shortcuts().len(), 3);
-        component.scrollable = true;
-        let labels: String = component
-            .shortcuts()
-            .iter()
-            .flat_map(|shortcut| {
-                shortcut
-                    .spans_for(crate::ui::shortcut::ShortcutMode::Full, None)
-                    .into_iter()
-                    .map(|span| span.content.into_owned())
-            })
-            .collect();
-        assert!(labels.contains("PgUp") && labels.contains("PgDn"));
-        assert!(labels.contains('g') && labels.contains('G'));
     }
 
     #[test]

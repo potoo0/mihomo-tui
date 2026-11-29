@@ -4,10 +4,10 @@ use std::time::Duration;
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Margin, Rect};
+use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
+use ratatui::widgets::{Block, BorderType, Padding, Paragraph};
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::{info, warn};
 
@@ -238,10 +238,8 @@ impl Component for UpdatesComponent {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
-        let area = popup_area(area, 70, 50);
-        frame.render_widget(Clear, area);
+        let area = popup_area(frame, area, Constraint::Percentage(70), Constraint::Percentage(50));
 
-        let area = area.inner(Margin::new(2, 1));
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Color::LightBlue)

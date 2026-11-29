@@ -1,10 +1,10 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Constraint, Rect};
 use ratatui::prelude::Style;
 use ratatui::style::Color;
-use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Paragraph};
 
 use crate::app::action::Action;
 use crate::components::{Component, ComponentContext, PopupComponent, PopupId};
@@ -105,7 +105,7 @@ impl Component for ConnectionDetailComponent {
             return Ok(());
         }
 
-        let area = popup_area(area, 80, 75);
+        let area = popup_area(frame, area, Constraint::Percentage(80), Constraint::Percentage(75));
         self.scroller.length(self.total_lines, area.height.saturating_sub(2) as usize);
 
         // content
@@ -116,7 +116,6 @@ impl Component for ConnectionDetailComponent {
         let paragraph =
             Paragraph::new(self.data.as_str()).scroll((self.scroller.pos() as u16, 0)).block(block);
 
-        frame.render_widget(Clear, area); // clears out the background
         frame.render_widget(paragraph, area);
 
         self.scroller.render(frame, area);

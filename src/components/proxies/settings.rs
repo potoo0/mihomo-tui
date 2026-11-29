@@ -5,10 +5,10 @@ use std::num::NonZeroUsize;
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Margin, Rect};
+use ratatui::layout::{Constraint, Rect};
 use ratatui::prelude::{Color, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Paragraph};
 use strum::{Display, EnumIter, IntoEnumIterator};
 use tokio::sync::mpsc::UnboundedSender;
 use tui_input::Input;
@@ -278,10 +278,7 @@ impl Component for ProxySettingComponent {
             return Ok(());
         }
 
-        let area = popup_area(area, 80, 80);
-        frame.render_widget(Clear, area); // clears out the background
-        // outer margin
-        let area = area.inner(Margin::new(2, 1));
+        let area = popup_area(frame, area, Constraint::Percentage(80), Constraint::Percentage(80));
 
         let block = Block::bordered()
             .border_type(BorderType::Rounded)

@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use ratatui::prelude::{Color, Line, Span, Style};
-use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Paragraph};
 use throbber_widgets_tui::{BLACK_CIRCLE, BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::{error, info};
@@ -472,10 +472,7 @@ impl Component for ProxyProviderDetailComponent {
             Some(p) => p,
         };
 
-        let area = popup_area(area, 80, 80);
-        frame.render_widget(Clear, area); // clears out the background
-        // outer margin
-        let area = area.inner(Margin::new(2, 1));
+        let area = popup_area(frame, area, Constraint::Percentage(80), Constraint::Percentage(80));
 
         let block = Block::bordered()
             .border_type(BorderType::Rounded)

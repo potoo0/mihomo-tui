@@ -1,11 +1,11 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Margin, Rect};
+use ratatui::layout::{Constraint, Rect};
 use ratatui::prelude::{Color, Style};
 use ratatui::style::Stylize;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Paragraph};
 
 use crate::app::action::Action;
 use crate::components::{Component, ComponentContext, PopupComponent, PopupId};
@@ -287,10 +287,7 @@ impl Component for HelpComponent {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
-        let area = popup_area(area, 90, 90);
-        frame.render_widget(Clear, area); // clears out the background
-        // outer margin
-        let area = area.inner(Margin::new(2, 1));
+        let area = popup_area(frame, area, Constraint::Percentage(90), Constraint::Percentage(90));
 
         // border
         let border = Block::bordered()

@@ -4,10 +4,10 @@ mod source_ip_alias;
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Margin, Rect};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::prelude::{Color, Line, Span, Style};
 use ratatui::symbols::line::{BOTTOM_LEFT, BOTTOM_RIGHT};
-use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Paragraph};
 use tokio::sync::mpsc::UnboundedSender;
 
 use self::columns::ColumnsSettingPane;
@@ -272,9 +272,7 @@ impl Component for ConnectionsSettingComponent {
             return Ok(());
         }
 
-        let area = popup_area(area, 80, 80);
-        frame.render_widget(Clear, area);
-        let area = area.inner(Margin::new(2, 1));
+        let area = popup_area(frame, area, Constraint::Percentage(80), Constraint::Percentage(80));
 
         let block = Block::bordered()
             .border_type(BorderType::Rounded)

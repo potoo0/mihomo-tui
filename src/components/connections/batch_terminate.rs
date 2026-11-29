@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::prelude::{Color, Line, Span, Style};
-use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
+use ratatui::widgets::{Block, BorderType, Padding, Paragraph};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info};
 
@@ -184,8 +184,8 @@ impl Component for ConnectionBatchTerminateComponent {
             return Ok(());
         }
 
-        let area = popup_area(area, 60, 50);
-        frame.render_widget(Clear, area);
+        let height = (area.height / 2).max(12).min(area.height);
+        let area = popup_area(frame, area, Constraint::Percentage(60), Constraint::Length(height));
         let border = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Color::LightBlue)

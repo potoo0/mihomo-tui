@@ -5,10 +5,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Margin, Rect};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::prelude::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph, Row, Table, TableState};
+use ratatui::widgets::{Block, BorderType, Padding, Paragraph, Row, Table, TableState};
 use strum::VariantArray;
 use throbber_widgets_tui::{BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
 use tokio::sync::mpsc::UnboundedSender;
@@ -451,10 +451,7 @@ impl Component for DnsQueryComponent {
             return Ok(());
         }
 
-        let area = popup_area(area, 80, 80);
-        frame.render_widget(Clear, area); // clears out the background
-        // outer margin
-        let area = area.inner(Margin::new(2, 1));
+        let area = popup_area(frame, area, Constraint::Percentage(80), Constraint::Percentage(80));
 
         let border = Block::bordered()
             .border_type(BorderType::Rounded)
