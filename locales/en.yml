@@ -103,7 +103,14 @@ proxy_settings.auto_terminate_invalid: Auto terminate connections must be true o
 proxy_settings.test_timeout: Test Timeout (ms)
 proxy_settings.test_url: Test URL
 proxy_settings.threshold: Threshold (medium,high)
+proxy_settings.threshold_invalid: Threshold must be two comma-separated numbers (e.g. 500,1000)
+proxy_settings.threshold_order: Threshold must satisfy medium < high
+proxy_settings.threshold_zero: Threshold values must be valid positive numbers
 proxy_settings.timeout_invalid: Timeout must be a valid number
+proxy_settings.timeout_range: Timeout must be between 1 and 60000 milliseconds
+proxy_settings.url_empty: URL cannot be empty
+proxy_settings.url_invalid: Invalid URL
+proxy_settings.url_scheme: URL must start with http:// or https://
 
 proxies.card_width: 'Card width: %{preferred_width} (actual: %{actual_width})'
 

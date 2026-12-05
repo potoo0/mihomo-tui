@@ -43,6 +43,7 @@ socket2 = { version = "0.6", features = ["all"] }
 strip-ansi-escapes = "0.2.1"
 strum = { version = "0.28", features = ["derive"] }
 tempfile = "3"
+thiserror = "2.0.21"
 throbber-widgets-tui = "0.11"
 time = { version = "0.3.44", features = ["formatting", "macros", "parsing", "serde"] }
 tokio = { version = "1", features = [

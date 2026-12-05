@@ -103,7 +103,14 @@ proxy_settings.auto_terminate_invalid: 自动终止连接必须为 true 或 fals
 proxy_settings.test_timeout: 测试超时（毫秒）
 proxy_settings.test_url: 测试地址
 proxy_settings.threshold: 延迟阈值（中,高）
+proxy_settings.threshold_invalid: 延迟阈值必须为两个逗号分隔的数字（如 500,1000）
+proxy_settings.threshold_order: 延迟阈值必须满足 中 < 高
+proxy_settings.threshold_zero: 延迟阈值必须为正数
 proxy_settings.timeout_invalid: 超时必须为有效数字
+proxy_settings.timeout_range: 超时必须在 1 到 60000 毫秒之间
+proxy_settings.url_empty: 测试地址不能为空
+proxy_settings.url_invalid: 测试地址无效
+proxy_settings.url_scheme: 测试地址必须以 http:// 或 https:// 开头
 
 proxies.card_width: '卡片宽度：%{preferred_width}（实际：%{actual_width}）'
 

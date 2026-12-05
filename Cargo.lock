@@ -2021,6 +2021,7 @@ dependencies = [
  "strip-ansi-escapes",
  "strum",
  "tempfile",
+ "thiserror 2.0.21",
  "throbber-widgets-tui",
  "time",
  "tokio",

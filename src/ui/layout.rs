@@ -4,12 +4,34 @@ use const_format::concatcp;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Flex, Layout, Margin, Rect};
 use ratatui::style::Style;
-use ratatui::symbols::line::{TOP_LEFT, TOP_RIGHT};
+use ratatui::symbols::line::{BOTTOM_LEFT, BOTTOM_RIGHT, TOP_LEFT, TOP_RIGHT};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Clear;
+use unicode_segmentation::UnicodeSegmentation;
 
 pub const TOP_TITLE_LEFT: &str = concatcp!(TOP_RIGHT, " ");
 pub const TOP_TITLE_RIGHT: &str = concatcp!(" ", TOP_LEFT);
+pub const BOTTOM_TITLE_LEFT: &str = concatcp!(BOTTOM_RIGHT, " ");
+pub const BOTTOM_TITLE_RIGHT: &str = concatcp!(" ", BOTTOM_LEFT);
+
+pub fn ellipsize(text: &str, width: usize) -> Cow<'_, str> {
+    if Span::raw(text).width() <= width {
+        return Cow::Borrowed(text);
+    }
+
+    let Some(mut remaining) = width.checked_sub(1) else {
+        return Cow::Borrowed("");
+    };
+    let mut end = 0;
+    for (offset, grapheme) in text.grapheme_indices(true) {
+        let Some(next) = remaining.checked_sub(Span::raw(grapheme).width()) else {
+            break;
+        };
+        remaining = next;
+        end = offset + grapheme.len();
+    }
+    Cow::Owned(format!("{}…", &text[..end]))
+}
 
 fn padded_line(content: Span<'_>) -> Line<'_> {
     Line::from(vec![Span::raw(" "), content, Span::raw(" ")])
@@ -55,6 +77,18 @@ pub fn top_title_line<S: Into<Style>>(title: &'_ str, title_style: S) -> Line<'_
         Span::raw(TOP_TITLE_LEFT),
         Span::styled(rust_i18n::t!(title), title_style),
         Span::raw(TOP_TITLE_RIGHT),
+    ])
+}
+
+/// Decorates a title that is ready to display.
+pub fn bottom_title_line_text<'a>(
+    title: impl Into<Cow<'a, str>>,
+    title_style: impl Into<Style>,
+) -> Line<'a> {
+    Line::from(vec![
+        Span::raw(BOTTOM_TITLE_LEFT),
+        Span::styled(title, title_style),
+        Span::raw(BOTTOM_TITLE_RIGHT),
     ])
 }
 

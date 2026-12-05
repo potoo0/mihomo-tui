@@ -19,7 +19,10 @@ use crate::config::LatencyThreshold;
 use crate::store::hub::StoreRef;
 use crate::store::proxy::ProxySetting;
 use crate::ui::input::input_request;
-use crate::ui::layout::{popup_area, top_title_line};
+use crate::ui::layout::{
+    BOTTOM_TITLE_LEFT, BOTTOM_TITLE_RIGHT, bottom_title_line_text, ellipsize, popup_area,
+    top_title_line,
+};
 use crate::ui::shortcut::{Fragment, Shortcut};
 use crate::ui::symbols::key;
 
@@ -77,7 +80,7 @@ pub struct ProxySettingComponent {
     show: bool,
     focused: ProxySettingField,
     input: Input,
-    error: Option<String>,
+    error: Option<&'static str>,
 }
 
 impl ProxySettingComponent {
@@ -110,39 +113,42 @@ impl ProxySettingComponent {
         self.error = None;
     }
 
-    fn submit(&self) -> Result<(), String> {
+    fn submit(&self) -> Result<(), &'static str> {
         let input = self.input.value().trim();
 
         match self.focused {
             ProxySettingField::TestUrl => {
-                ProxySetting::validate_test_url(input).map_err(|e| e.to_string())?;
+                ProxySetting::validate_test_url(input).map_err(|error| error.message_key())?;
                 self.setting.update(|setting| setting.test_url = input.into());
                 Ok(())
             }
 
-            ProxySettingField::TestTimeout => match input.parse::<usize>() {
-                Ok(v) => {
-                    let timeout = NonZeroUsize::new(v)
-                        .ok_or_else(|| "proxy_settings.timeout_invalid".to_string())?;
-                    ProxySetting::validate_test_timeout(timeout).map_err(|e| e.to_string())?;
-                    self.setting.update(|setting| setting.test_timeout = timeout);
-                    Ok(())
-                }
-                Err(_) => Err("proxy_settings.timeout_invalid".into()),
-            },
+            ProxySettingField::TestTimeout => {
+                let timeout = input
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(NonZeroUsize::new)
+                    .ok_or("proxy_settings.timeout_invalid")?;
+                ProxySetting::validate_test_timeout(timeout)
+                    .map_err(|error| error.message_key())?;
+                self.setting.update(|setting| setting.test_timeout = timeout);
+                Ok(())
+            }
 
             ProxySettingField::Threshold => {
-                let threshold = input.parse::<LatencyThreshold>().map_err(|e| e.to_string())?;
-                ProxySetting::validate_latency_threshold(threshold).map_err(|e| e.to_string())?;
+                let threshold = input
+                    .parse::<LatencyThreshold>()
+                    .map_err(|_| "proxy_settings.threshold_invalid")?;
+                ProxySetting::validate_latency_threshold(threshold)
+                    .map_err(|error| error.message_key())?;
                 self.setting.update(|setting| setting.latency_threshold = threshold);
                 Ok(())
             }
 
             ProxySettingField::AutoTerminateConnections => {
                 // TODO support "true"/"false" or "1"/"0"
-                let enabled = input
-                    .parse::<bool>()
-                    .map_err(|_| "proxy_settings.auto_terminate_invalid".to_string())?;
+                let enabled =
+                    input.parse::<bool>().map_err(|_| "proxy_settings.auto_terminate_invalid")?;
                 self.setting.update(|setting| setting.auto_terminate_connections = enabled);
                 Ok(())
             }
@@ -192,15 +198,6 @@ impl ProxySettingComponent {
                 ));
             }
             area.y += LINE_HEIGHT;
-        }
-        if let Some(err) = &self.error {
-            let block = Block::bordered().border_type(BorderType::Rounded).border_style(Color::Red);
-            let line = Line::from(Span::styled(
-                rust_i18n::t!(err.as_str()),
-                Style::default().fg(Color::Red),
-            ));
-            let paragraph = Paragraph::new(line).block(block);
-            frame.render_widget(paragraph, area);
         }
     }
 }
@@ -280,10 +277,21 @@ impl Component for ProxySettingComponent {
 
         let area = popup_area(frame, area, Constraint::Percentage(80), Constraint::Percentage(80));
 
+        let style = if self.error.is_some() { Color::LightRed } else { Color::LightBlue };
+        let error_title = self.error.map(|error| {
+            let decoration_width =
+                Span::raw(BOTTOM_TITLE_LEFT).width() + Span::raw(BOTTOM_TITLE_RIGHT).width();
+            let width = usize::from(area.width.saturating_sub(2)).saturating_sub(decoration_width);
+            ellipsize(&rust_i18n::t!(error), width).into_owned()
+        });
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(Color::LightBlue)
+            .border_style(style)
             .title(top_title_line("titles.proxy_settings", Style::default()));
+        let block = match error_title {
+            Some(message) => block.title_bottom(bottom_title_line_text(message, style)),
+            None => block,
+        };
         let content_area = block.inner(area);
         frame.render_widget(block, area);
         self.render_settings(frame, content_area);

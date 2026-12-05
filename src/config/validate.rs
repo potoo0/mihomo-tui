@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::num::{NonZeroU16, NonZeroUsize};
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
+use thiserror::Error;
 use url::Url;
 
 use crate::components::{ComponentId, MIN_CARD_WIDTH, TABS};
@@ -175,6 +176,40 @@ impl ConnectionsUiConfig {
     }
 }
 
+/// A proxy-setting validation failure.
+///
+/// `Display` keeps the stable English message for config validation, while
+/// [`Self::message_key`] provides the localized text for the settings popup.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ProxySettingError {
+    #[error("URL cannot be empty")]
+    EmptyUrl,
+    #[error("URL must start with http:// or https://")]
+    UrlScheme,
+    #[error("Invalid URL: {0}")]
+    UrlInvalid(String),
+    #[error("Timeout must be between 1 and 60000 milliseconds")]
+    TimeoutRange,
+    #[error("Threshold values must be valid positive numbers")]
+    ThresholdZero,
+    #[error("Threshold must satisfy medium < high")]
+    ThresholdOrder,
+}
+
+impl ProxySettingError {
+    /// Catalog key for the localized message.
+    pub fn message_key(&self) -> &'static str {
+        match self {
+            Self::EmptyUrl => "proxy_settings.url_empty",
+            Self::UrlScheme => "proxy_settings.url_scheme",
+            Self::UrlInvalid(_) => "proxy_settings.url_invalid",
+            Self::TimeoutRange => "proxy_settings.timeout_range",
+            Self::ThresholdZero => "proxy_settings.threshold_zero",
+            Self::ThresholdOrder => "proxy_settings.threshold_order",
+        }
+    }
+}
+
 impl ProxySetting {
     pub fn validate(&self) -> Result<()> {
         Self::validate_test_url(&self.test_url)?;
@@ -183,32 +218,32 @@ impl ProxySetting {
         Ok(())
     }
 
-    pub fn validate_test_url(value: &str) -> Result<()> {
+    pub fn validate_test_url(value: &str) -> std::result::Result<(), ProxySettingError> {
         if value.is_empty() {
-            bail!("URL cannot be empty");
+            return Err(ProxySettingError::EmptyUrl);
         }
         if !value.starts_with("http://") && !value.starts_with("https://") {
-            bail!("URL must start with http:// or https://");
+            return Err(ProxySettingError::UrlScheme);
         }
 
-        Url::parse(value).map_err(|e| anyhow!("Invalid URL: {}", e))?;
+        Url::parse(value).map_err(|error| ProxySettingError::UrlInvalid(error.to_string()))?;
         Ok(())
     }
 
-    pub fn validate_test_timeout(value: NonZeroUsize) -> Result<()> {
-        if value.get() <= 60000 {
-            Ok(())
-        } else {
-            bail!("Timeout must be between 1 and 60000 milliseconds");
-        }
+    pub fn validate_test_timeout(
+        value: NonZeroUsize,
+    ) -> std::result::Result<(), ProxySettingError> {
+        if value.get() <= 60000 { Ok(()) } else { Err(ProxySettingError::TimeoutRange) }
     }
 
-    pub fn validate_latency_threshold(value: LatencyThreshold) -> Result<()> {
+    pub fn validate_latency_threshold(
+        value: LatencyThreshold,
+    ) -> std::result::Result<(), ProxySettingError> {
         if value.medium == 0 || value.high == 0 {
-            bail!("Threshold values must be valid positive numbers");
+            return Err(ProxySettingError::ThresholdZero);
         }
         if value.medium >= value.high {
-            bail!("Threshold must satisfy medium < high");
+            return Err(ProxySettingError::ThresholdOrder);
         }
 
         Ok(())
