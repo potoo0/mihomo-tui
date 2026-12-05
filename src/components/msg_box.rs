@@ -1,7 +1,7 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Margin, Rect};
 use ratatui::prelude::{Color, Line, Span, Style};
 use ratatui::widgets::{Block, BorderType, Padding, Paragraph, Wrap};
 
@@ -126,13 +126,7 @@ impl Component for MsgBoxComponent {
             paragraph.scroll((u16::try_from(position).unwrap_or(u16::MAX), 0)),
             body,
         );
-
-        if scrollable_lines > visible {
-            // Put the scrollbar in the existing padding to keep the wrap width constant.
-            let scrollbar = Rect::new(body.right(), body.y, 1, body.height);
-            self.scroller.render(frame, scrollbar);
-        }
-
+        self.scroller.render(frame, area.inner(Margin::new(0, 1)));
         Ok(())
     }
 }

@@ -72,3 +72,9 @@ pub mod dot {
     /// U+25CB WHITE CIRCLE
     pub const WHITE: &str = "○";
 }
+
+#[allow(unused)]
+pub mod block {
+    /// U+25AC BLACK RECTANGLE
+    pub const HALF_CENTER: &str = "▬";
+}

@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -5,11 +7,11 @@ use ratatui::symbols::line;
 use ratatui::widgets::{Scrollbar, ScrollbarOrientation, ScrollbarState};
 
 use crate::ui::input::KeyOutcome;
-use crate::ui::symbols::arrow;
+use crate::ui::symbols::{arrow, block};
 
 #[derive(Debug, Clone)]
 pub struct Scroller {
-    step: usize,
+    step: NonZeroUsize,
     content_length: usize,
     viewport_content_length: usize,
 
@@ -24,11 +26,16 @@ impl Default for Scroller {
 
 impl Scroller {
     pub fn new(step: usize) -> Self {
-        Self { step, content_length: 0, viewport_content_length: 0, state: Default::default() }
+        Self {
+            step: normalize_step(step),
+            content_length: 0,
+            viewport_content_length: 0,
+            state: Default::default(),
+        }
     }
 
     pub fn step(&mut self, step: usize) -> &mut Self {
-        self.step = step;
+        self.step = normalize_step(step);
         self
     }
 
@@ -40,15 +47,18 @@ impl Scroller {
     pub fn length(&mut self, content_length: usize, viewport_content_length: usize) -> &mut Self {
         self.content_length = content_length;
         self.viewport_content_length = viewport_content_length;
-        self.state = self
-            .state
-            .content_length(self.align_up(content_length.saturating_sub(viewport_content_length)))
-            .viewport_content_length(viewport_content_length);
+        let max = self.align_up(content_length.saturating_sub(viewport_content_length));
+        self.state =
+            self.state.content_length(max).viewport_content_length(viewport_content_length);
+        // The content may have shrunk (filter, reload) or the viewport grown (resize);
+        // either way a stale position must not point past the new end.
+        self.position(self.pos().min(max));
         self
     }
 
     pub fn align_up(&self, value: usize) -> usize {
-        value.div_ceil(self.step) * self.step
+        let step = self.step.get();
+        value.div_ceil(step) * step
     }
 
     pub fn first(&mut self) {
@@ -63,13 +73,13 @@ impl Scroller {
 
     pub fn next(&mut self) {
         if let Some(max_pos) = self.content_length.checked_sub(self.viewport_content_length) {
-            let pos = self.pos().saturating_add(self.step).min(self.align_up(max_pos));
+            let pos = self.pos().saturating_add(self.step.get()).min(self.align_up(max_pos));
             self.position(pos);
         }
     }
 
     pub fn prev(&mut self) {
-        self.position(self.pos().saturating_sub(self.step));
+        self.position(self.pos().saturating_sub(self.step.get()));
     }
 
     pub fn page_down(&mut self) {
@@ -107,11 +117,32 @@ impl Scroller {
         KeyOutcome::Consumed
     }
 
+    /// Whether the content exceeds the viewport. Equivalent to the `state.content_length == 0`.
+    pub fn is_scrollable(&self) -> bool {
+        self.content_length > self.viewport_content_length
+    }
+
     pub fn render(&mut self, frame: &mut Frame, area: Rect) {
+        if !self.is_scrollable() {
+            return;
+        }
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .track_symbol(Some(line::VERTICAL))
             .begin_symbol(Some(arrow::UP))
             .end_symbol(Some(arrow::DOWN));
+        frame.render_stateful_widget(scrollbar, area, &mut self.state);
+    }
+
+    /// Renders a horizontal scrollbar along the bottom edge of `area`.
+    pub fn render_horizontal(&mut self, frame: &mut Frame, area: Rect) {
+        if !self.is_scrollable() {
+            return;
+        }
+        let scrollbar = Scrollbar::new(ScrollbarOrientation::HorizontalBottom)
+            .track_symbol(Some(line::HORIZONTAL))
+            .thumb_symbol(block::HALF_CENTER)
+            .begin_symbol(Some(arrow::LEFT))
+            .end_symbol(Some(arrow::RIGHT));
         frame.render_stateful_widget(scrollbar, area, &mut self.state);
     }
 
@@ -136,8 +167,15 @@ impl Scroller {
     }
 
     pub fn step_value(&self) -> usize {
-        self.step
+        self.step.get()
     }
+}
+
+/// A zero step would make [`Scroller::align_up`] divide by zero and freeze
+/// `next()`/`prev()`; treat it as the smallest possible step instead of
+/// panicking on the render path.
+fn normalize_step(step: usize) -> NonZeroUsize {
+    NonZeroUsize::new(step).unwrap_or(NonZeroUsize::MIN)
 }
 
 #[cfg(test)]
@@ -204,5 +242,40 @@ mod tests {
 
         scroll.next();
         assert_eq!((scroll.pos(), scroll.end_pos()), (90, 100));
+    }
+
+    #[test]
+    fn length_clamps_stale_position() {
+        let mut scroll = Scroller::new(1);
+        scroll.length(100, 20);
+        scroll.last();
+        assert_eq!(scroll.pos(), 80);
+
+        // Content shrank below the previous position (e.g. a filter was applied).
+        scroll.length(5, 20);
+        assert_eq!((scroll.pos(), scroll.end_pos()), (0, 5));
+
+        // The viewport grew past the content (e.g. the terminal was resized).
+        scroll.length(100, 20);
+        scroll.last();
+        scroll.length(100, 150);
+        assert_eq!((scroll.pos(), scroll.end_pos()), (0, 100));
+    }
+
+    #[test]
+    fn zero_step_is_treated_as_one() {
+        let mut scroll = Scroller::new(0);
+        assert_eq!(scroll.step_value(), 1);
+
+        // `length`/`last`/`next` must not divide by zero.
+        scroll.length(10, 5);
+        scroll.last();
+        assert_eq!(scroll.pos(), 5);
+        scroll.first();
+        scroll.next();
+        assert_eq!(scroll.pos(), 1);
+
+        scroll.step(0);
+        assert_eq!(scroll.step_value(), 1);
     }
 }

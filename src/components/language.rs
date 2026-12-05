@@ -1,28 +1,26 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Rect};
+use ratatui::layout::{Constraint, Margin, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, List, ListItem, ListState, Paragraph};
+use ratatui::widgets::{Block, BorderType, List, ListItem, ListState};
 use strum::{EnumCount, IntoEnumIterator};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::app::action::Action;
 use crate::components::{Component, ComponentContext, PopupComponent, PopupId};
 use crate::i18n::{self, Language};
-use crate::ui::layout::{popup_area, top_title_line};
-use crate::ui::scrollbar::Scroller;
+use crate::ui::layout::{bottom_title_line_text, popup_area, top_title_line};
+use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::{Fragment, Shortcut};
 use crate::ui::symbols::{arrow, dot, key};
 
 pub struct LanguageComponent {
     action_tx: UnboundedSender<Action>,
 
-    selected: usize,
+    navigator: ScrollableNavigator,
     state: ListState,
-    visible_rows: usize,
-    scrollable: bool,
     persist_preference: bool,
 }
 
@@ -31,10 +29,8 @@ impl LanguageComponent {
         Self {
             action_tx: ctx.actions.clone(),
 
-            selected: Default::default(),
+            navigator: ScrollableNavigator { focused: Some(0), ..Default::default() },
             state: Default::default(),
-            visible_rows: Default::default(),
-            scrollable: Default::default(),
             persist_preference: ctx.config.runtime_config,
         }
     }
@@ -48,7 +44,7 @@ impl PopupComponent for LanguageComponent {
 
 impl Component for LanguageComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
-        let nav = if self.scrollable {
+        vec![
             Shortcut::new(vec![
                 Fragment::key(arrow::UP),
                 Fragment::sep("/"),
@@ -61,16 +57,7 @@ impl Component for LanguageComponent {
                 Fragment::key("PgDn"),
                 Fragment::sep("/"),
                 Fragment::key(arrow::DOWN),
-            ])
-        } else {
-            Shortcut::new(vec![
-                Fragment::key(arrow::UP),
-                Fragment::label("shortcuts.nav"),
-                Fragment::key(arrow::DOWN),
-            ])
-        };
-        vec![
-            nav,
+            ]),
             Shortcut::key_label(key::ENTER, "shortcuts.apply"),
             Shortcut::key_label("Esc", "shortcuts.cancel"),
         ]
@@ -78,25 +65,12 @@ impl Component for LanguageComponent {
 
     fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => {
-                self.selected = (self.selected + 1).min(Language::COUNT - 1)
-            }
-            KeyCode::PageUp if self.scrollable => {
-                self.selected = self.selected.saturating_sub(self.visible_rows);
-            }
-            KeyCode::PageDown | KeyCode::Char(' ') if self.scrollable => {
-                self.selected = (self.selected + self.visible_rows).min(Language::COUNT - 1);
-            }
-            KeyCode::Home | KeyCode::Char('g') if self.scrollable => self.selected = 0,
-            KeyCode::End | KeyCode::Char('G') if self.scrollable => {
-                self.selected = Language::COUNT - 1
-            }
             KeyCode::Esc | KeyCode::Char('q') => {
                 return Ok(Some(self.close_action()));
             }
             KeyCode::Enter => {
-                let language = Language::iter().nth(self.selected).unwrap();
+                let Some(selected) = self.navigator.focused else { return Ok(None) };
+                let language = Language::iter().nth(selected).unwrap();
                 // Re-confirming the active language is a no-op: close the popup
                 // without a redundant config save.
                 if language != i18n::language() {
@@ -104,16 +78,17 @@ impl Component for LanguageComponent {
                 }
                 return Ok(Some(self.close_action()));
             }
-            _ => {}
+            _ => _ = self.navigator.handle_key_event(false, key),
         }
         Ok(None)
     }
 
     fn update(&mut self, action: Action) -> Result<Option<Action>> {
         if matches!(action, Action::LanguageSelect) {
-            self.selected =
-                Language::iter().position(|value| value == i18n::language()).unwrap_or(0);
-            self.state = ListState::default().with_selected(Some(self.selected));
+            self.navigator.focused =
+                Some(Language::iter().position(|value| value == i18n::language()).unwrap_or(0));
+            self.navigator.scroller.position(0);
+            self.state = ListState::default();
         }
         Ok(None)
     }
@@ -122,51 +97,39 @@ impl Component for LanguageComponent {
         let area = popup_area(frame, area, Constraint::Length(50), Constraint::Length(18));
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .title(top_title_line("tabs.language", Style::default()));
+            .title(top_title_line("tabs.language", Style::default()))
+            .title_bottom(bottom_title_line_text(
+                rust_i18n::t!(preference_note_key(self.persist_preference)),
+                Style::default(),
+            ));
         let inner = block.inner(area);
         frame.render_widget(block, area);
-        let rows = Language::iter().map(|language| {
-            let marker = if language == i18n::language() { dot::BLACK } else { dot::WHITE };
-            ListItem::new(Line::from(vec![
-                Span::styled(marker, Color::LightCyan),
-                Span::raw(" "),
-                Span::raw(language.native_name()),
-            ]))
-        });
+
+        self.navigator.length(Language::COUNT, usize::from(inner.height));
+        if let Some(focused) = self.navigator.focused {
+            self.navigator.focus(focused);
+        }
+        let position = self.navigator.scroller.pos();
+        let rows = Language::iter()
+            .enumerate()
+            .skip(position)
+            .take(self.navigator.scroller.end_pos() - position)
+            .map(|(_index, language)| {
+                let marker = if language == i18n::language() { dot::BLACK } else { dot::WHITE };
+                ListItem::new(Line::from(vec![
+                    Span::styled(marker, Color::LightCyan),
+                    Span::raw(" "),
+                    Span::raw(language.native_name()),
+                ]))
+            });
         let list = List::new(rows.collect::<Vec<_>>())
             .highlight_style(Style::default().fg(Color::Cyan).add_modifier(Modifier::REVERSED));
-        // Keep room for a gap and a wrapped persistence note without shrinking short lists.
-        let list_area = language_list_area(inner);
-        self.visible_rows = list_area.height as usize;
-        let scrollable = Language::COUNT > self.visible_rows;
-        if self.scrollable != scrollable {
-            self.scrollable = scrollable;
-            self.action_tx.send(Action::Shortcuts(self.shortcuts()))?;
-        }
-        self.state.select(Some(self.selected));
-        frame.render_stateful_widget(list, list_area, &mut self.state);
-        if self.scrollable {
-            let mut scroller = Scroller::default();
-            scroller.length(Language::COUNT, self.visible_rows).position(self.state.offset());
-            scroller.render(
-                frame,
-                Rect::new(area.right().saturating_sub(1), list_area.y, 1, list_area.height),
-            );
-        }
-        let note_height = inner.height.min(2);
-        let note_y = inner.bottom().saturating_sub(note_height);
-        frame.render_widget(
-            Paragraph::new(rust_i18n::t!(preference_note_key(self.persist_preference)))
-                .wrap(ratatui::widgets::Wrap { trim: false }),
-            Rect::new(inner.x, note_y, inner.width, note_height),
-        );
+        *self.state.selected_mut() =
+            self.navigator.focused.map(|index| index.saturating_sub(position));
+        frame.render_stateful_widget(list, inner, &mut self.state);
+        self.navigator.render(frame, area.inner(Margin::new(0, 1)));
         Ok(())
     }
-}
-
-/// Keep a gap and two fixed bottom rows separate from the scrollable language list.
-fn language_list_area(inner: Rect) -> Rect {
-    Rect::new(inner.x, inner.y, inner.width, inner.height.saturating_sub(3))
 }
 
 /// Whether the preference persists depends on the `runtime-config` setting.
@@ -179,9 +142,12 @@ mod tests {
     use std::sync::Arc;
 
     use crossterm::event::KeyModifiers;
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
 
     use super::*;
     use crate::components::FocusTarget;
+    use crate::ui::layout::{BOTTOM_TITLE_LEFT, BOTTOM_TITLE_RIGHT};
 
     #[test]
     fn cancel_does_not_apply_candidate() {
@@ -217,6 +183,56 @@ mod tests {
         for persist in [true, false] {
             let key = preference_note_key(persist);
             assert_ne!(rust_i18n::t!(key, locale = "en").as_ref(), key, "{key}: missing entry");
+        }
+    }
+
+    #[test]
+    fn preference_note_is_rendered_in_full() -> Result<()> {
+        for persist in [true, false] {
+            let mut config = crate::config::default_config()?;
+            config.runtime_config = persist;
+            let mut component = LanguageComponent::new(&ComponentContext {
+                config: Arc::new(config),
+                ..ComponentContext::test_ctx()
+            });
+            let mut terminal = Terminal::new(TestBackend::new(60, 24))?;
+            terminal.draw(|frame| component.draw(frame, frame.area()).unwrap())?;
+
+            let buffer = terminal.backend().buffer();
+            let bottom_row = (0..24u16)
+                .map(|y| (0..60u16).map(|x| buffer[(x, y)].symbol()).collect::<String>())
+                .find(|row| row.trim_start().starts_with('╰'))
+                .map(|row| row.trim().to_owned())
+                .expect("language popup renders a bottom border");
+
+            let note = rust_i18n::t!(preference_note_key(persist));
+            let decorated = format!("{BOTTOM_TITLE_LEFT}{note}{BOTTOM_TITLE_RIGHT}");
+            assert!(
+                bottom_row.starts_with(&format!("╰{decorated}")),
+                "persist={persist}: preference note was truncated\n{bottom_row}"
+            );
+            assert!(
+                bottom_row.ends_with('╯'),
+                "persist={persist}: bottom border corner was overwritten\n{bottom_row}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn preference_notes_fit_the_bottom_border() {
+        // Popup width 50 - 2×2 margin - 2 border columns - 4 decoration cells.
+        const NOTE_BUDGET: usize = 40;
+
+        for persist in [true, false] {
+            for locale in ["en", "zh-CN"] {
+                let note = rust_i18n::t!(preference_note_key(persist), locale = locale);
+                let width = Span::raw(note.as_ref()).width();
+                assert!(
+                    width <= NOTE_BUDGET,
+                    "locale={locale} persist={persist}: {width} columns exceed {NOTE_BUDGET}"
+                );
+            }
         }
     }
 }

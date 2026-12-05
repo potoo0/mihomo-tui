@@ -81,8 +81,8 @@ common.yes: 'yes'
 ui.expected_size: 'Expected:'
 ui.terminal_too_small: 'Terminal size too small:'
 
-language.preference_saved: Language preference is saved automatically.
-language.preference_session_only: Preference applies to this session only.
+language.preference_saved: Preference is saved automatically.
+language.preference_session_only: Applies to this session only.
 
 connections.confirm_filtered: Are you sure to terminate %{count} filtered connections?
 connections.confirm_terminate: Are you sure to terminate this connection?

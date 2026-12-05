@@ -1,14 +1,14 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Rect};
+use ratatui::layout::{Constraint, Margin, Rect};
 use ratatui::prelude::{Color, Style};
 use ratatui::style::Stylize;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Paragraph};
 
 use crate::app::action::Action;
-use crate::components::{Component, ComponentContext, PopupComponent, PopupId};
+use crate::components::{Component, ComponentContext, HORIZ_STEP, PopupComponent, PopupId};
 use crate::config::get_config_path;
 use crate::config::runtime::runtime_path_for;
 use crate::ui::layout::{popup_area, top_title_line};
@@ -18,12 +18,12 @@ use crate::ui::symbols::arrow;
 
 const REPOSITORY_URL: &str =
     concat!(env!("CARGO_PKG_REPOSITORY"), "/tree/v", env!("CARGO_PKG_VERSION"));
+const HELP_GAP: u16 = 4;
 
 #[derive(Debug)]
 pub struct HelpComponent {
     scroller: Scroller,
-    horizontal_offset: u16,
-    max_horizontal_offset: u16,
+    horiz_scroller: Scroller,
 }
 
 enum HelpRow<'a> {
@@ -57,11 +57,7 @@ fn localized_span(span: Span<'_>) -> Span<'_> {
 
 impl HelpComponent {
     pub fn new(_ctx: &ComponentContext) -> Self {
-        Self {
-            scroller: Default::default(),
-            horizontal_offset: Default::default(),
-            max_horizontal_offset: Default::default(),
-        }
+        Self { scroller: Default::default(), horiz_scroller: Scroller::new(HORIZ_STEP) }
     }
 
     fn rows<'a>() -> Vec<HelpRow<'a>> {
@@ -273,11 +269,10 @@ impl Component for HelpComponent {
             return Ok(None);
         }
         match key.code {
-            KeyCode::Left => self.horizontal_offset = self.horizontal_offset.saturating_sub(1),
-            KeyCode::Right => {
-                self.horizontal_offset =
-                    self.horizontal_offset.saturating_add(1).min(self.max_horizontal_offset);
-            }
+            KeyCode::Left => self.horiz_scroller.prev(),
+            KeyCode::Right => self.horiz_scroller.next(),
+            KeyCode::Home => self.horiz_scroller.first(),
+            KeyCode::End => self.horiz_scroller.last(),
             KeyCode::Char('q') | KeyCode::Esc | KeyCode::Char('?') => {
                 return Ok(Some(self.close_action()));
             }
@@ -298,24 +293,18 @@ impl Component for HelpComponent {
         frame.render_widget(border, area);
 
         // content
-        let gap = 4; // gap between key and description
         let center_x = (inner.width as f32 * 0.35) as u16;
-        let lines = Self::lines(gap, center_x);
+        let lines = Self::lines(HELP_GAP, center_x);
 
         self.scroller.length(lines.len(), inner.height as usize);
-        self.max_horizontal_offset = lines
-            .iter()
-            .map(Line::width)
-            .max()
-            .unwrap_or(0)
-            .saturating_sub(inner.width as usize)
-            .min(u16::MAX as usize) as u16;
-        self.horizontal_offset = self.horizontal_offset.min(self.max_horizontal_offset);
-        let offset = (self.scroller.pos() as u16, self.horizontal_offset);
+        let max_width = lines.iter().map(Line::width).max().unwrap_or(0);
+        self.horiz_scroller.length(max_width, usize::from(inner.width));
+        let offset = (self.scroller.pos() as u16, self.horiz_scroller.pos() as u16);
         frame.render_widget(Paragraph::new(lines).scroll(offset), inner);
 
         // scrollbar
         self.scroller.render(frame, area);
+        self.horiz_scroller.render_horizontal(frame, area.inner(Margin::new(1, 0)));
 
         Ok(())
     }

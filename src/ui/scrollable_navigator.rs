@@ -28,7 +28,12 @@ impl ScrollableNavigator {
         if let Some(focused) = self.focused
             && focused >= content_length
         {
-            self.focused = Some(content_length.saturating_sub(1));
+            self.focused = content_length.checked_sub(1);
+        }
+        // The viewport may have shrunk (e.g. the terminal was resized); keep the
+        // focused item visible so selection and scroll position cannot disagree.
+        if let Some(focused) = self.focused {
+            self.focus(focused);
         }
         self
     }
@@ -223,6 +228,44 @@ mod tests {
         navigator.last();
         assert_eq!((navigator.scroller.pos(), navigator.scroller.end_pos()), (0, 0));
         assert_eq!(navigator.focused, None);
+    }
+
+    #[test]
+    fn length_keeps_focused_visible_after_viewport_shrinks() {
+        // Large terminal: 60 rows, 36 visible; jump to the last row.
+        let mut navigator = ScrollableNavigator::new(1);
+        navigator.length(60, 36);
+        navigator.last();
+        assert_eq!(navigator.focused, Some(59));
+        assert_eq!((navigator.scroller.pos(), navigator.scroller.end_pos()), (24, 60));
+
+        // Terminal resized smaller: 11 visible rows.
+        navigator.length(60, 11);
+        assert_eq!(navigator.focused, Some(59));
+        assert!(
+            (navigator.scroller.pos()..navigator.scroller.end_pos()).contains(&59),
+            "focused must stay inside the visible window, got pos={} end={}",
+            navigator.scroller.pos(),
+            navigator.scroller.end_pos()
+        );
+
+        // Growing the viewport back must not lose the focused row either.
+        navigator.length(60, 36);
+        assert_eq!(navigator.focused, Some(59));
+        assert!((navigator.scroller.pos()..navigator.scroller.end_pos()).contains(&59));
+    }
+
+    #[test]
+    fn length_keeps_focused_visible_after_content_shrinks() {
+        let mut navigator = ScrollableNavigator::new(1);
+        navigator.length(100, 20);
+        navigator.last();
+        assert_eq!(navigator.focused, Some(99));
+
+        // A filter shrank the view below the previous focus.
+        navigator.length(5, 20);
+        assert_eq!(navigator.focused, Some(4));
+        assert_eq!(navigator.scroller.pos(), 0);
     }
 
     #[test]
