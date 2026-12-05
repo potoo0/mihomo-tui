@@ -132,8 +132,8 @@ impl Connections {
     }
 }
 
-pub(crate) struct SourceIpAliasTextResolver<'a> {
-    pub(crate) source_ip_alias: &'a HashMap<String, String>,
+pub struct SourceIpAliasTextResolver<'a> {
+    pub source_ip_alias: &'a HashMap<String, String>,
 }
 
 impl TextResolver<Connection> for SourceIpAliasTextResolver<'_> {

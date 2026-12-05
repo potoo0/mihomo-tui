@@ -21,7 +21,7 @@ mod render_scheduler;
 mod runtime_config_saver;
 mod self_update;
 
-pub(crate) use render_scheduler::RenderScheduler;
+pub use render_scheduler::RenderScheduler;
 use runtime_config_saver::RuntimeConfigSaver;
 
 const MAX_ACTIONS_PER_BATCH: usize = 1024;

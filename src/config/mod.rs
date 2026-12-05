@@ -74,7 +74,7 @@ pub fn load(path: Option<PathBuf>) -> anyhow::Result<LoadedConfig> {
     Ok(LoadedConfig { config, config_path, runtime_path })
 }
 
-pub(crate) fn default_config() -> anyhow::Result<Config> {
+pub fn default_config() -> anyhow::Result<Config> {
     let default_config: Config = yaml_serde::from_str(DEFAULT_CONFIG)?;
     default_config.validate()?;
     Ok(default_config)

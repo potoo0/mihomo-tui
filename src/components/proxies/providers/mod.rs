@@ -17,7 +17,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
 
-pub(in crate::components) use self::detail::ProxyProviderDetailComponent;
+pub use self::detail::ProxyProviderDetailComponent;
 use crate::api::Api;
 use crate::app::action::Action;
 use crate::components::{ComponentContext, SubTabComponent};

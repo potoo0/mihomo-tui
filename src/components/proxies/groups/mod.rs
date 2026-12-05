@@ -15,8 +15,8 @@ use throbber_widgets_tui::ThrobberState;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
 
-pub(in crate::components) use self::detail::ProxyDetailComponent;
-pub(in crate::components) use self::inspect::ProxyInspectComponent;
+pub use self::detail::ProxyDetailComponent;
+pub use self::inspect::ProxyInspectComponent;
 use crate::api::Api;
 use crate::app::action::Action;
 use crate::components::{ComponentContext, SubTabComponent};

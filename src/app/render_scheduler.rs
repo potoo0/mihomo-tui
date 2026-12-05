@@ -14,7 +14,7 @@ const MIN_RENDER_INTERVAL: Duration =
     Duration::from_nanos(1_000_000_000u64.div_ceil(MAX_RENDER_FPS));
 
 #[derive(Default)]
-pub(crate) struct RenderScheduler {
+pub struct RenderScheduler {
     notify: Arc<Notify>,
     requested: bool,
     last_rendered_at: Option<Instant>,

@@ -130,7 +130,7 @@ impl Api {
 }
 
 #[cfg(target_os = "android")]
-pub(crate) fn webpki_root_certificates() -> Result<Vec<reqwest::Certificate>> {
+pub fn webpki_root_certificates() -> Result<Vec<reqwest::Certificate>> {
     webpki_root_certs::TLS_SERVER_ROOT_CERTS
         .iter()
         .map(|cert| reqwest::Certificate::from_der(cert.as_ref()))

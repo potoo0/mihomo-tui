@@ -1,7 +1,7 @@
 use crate::config::ProxySortConfig;
 use crate::models::sort::{ProxySortField, SortDir};
 
-pub(crate) fn next_sort_field(sort: Option<ProxySortConfig>) -> Option<ProxySortConfig> {
+pub fn next_sort_field(sort: Option<ProxySortConfig>) -> Option<ProxySortConfig> {
     match sort {
         None => Some(ProxySortConfig { field: ProxySortField::Latency, dir: SortDir::Asc }),
         Some(old) => match old.field {
@@ -13,7 +13,7 @@ pub(crate) fn next_sort_field(sort: Option<ProxySortConfig>) -> Option<ProxySort
     }
 }
 
-pub(crate) fn toggle_sort_direction(sort: Option<ProxySortConfig>) -> Option<ProxySortConfig> {
+pub fn toggle_sort_direction(sort: Option<ProxySortConfig>) -> Option<ProxySortConfig> {
     sort.map(|old| ProxySortConfig { dir: old.dir.toggle(), ..old })
 }
 
