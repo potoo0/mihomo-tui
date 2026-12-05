@@ -120,6 +120,7 @@ impl LogsComponent {
             LogLevel::Warning => Style::default().fg(Color::Magenta),
             LogLevel::Info => Style::default().fg(Color::Yellow),
             LogLevel::Debug => Style::default().fg(Color::Blue),
+            LogLevel::Silent => Style::default().fg(Color::DarkGray),
         }
     }
 
@@ -281,6 +282,7 @@ impl Component for LogsComponent {
             KeyCode::Char('w') => self.set_level(LogLevel::Warning),
             KeyCode::Char('i') => self.set_level(LogLevel::Info),
             KeyCode::Char('d') => self.set_level(LogLevel::Debug),
+            KeyCode::Char('s') => self.set_level(LogLevel::Silent),
             KeyCode::Char('h') | KeyCode::Left => {
                 self.horiz_offset = self.horiz_offset.saturating_sub(HORIZ_STEP);
             }

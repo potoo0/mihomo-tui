@@ -1,7 +1,7 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use strum::{EnumIter, IntoStaticStr};
 
-#[derive(Debug, Clone, Copy, PartialEq, EnumIter, IntoStaticStr, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, EnumIter, IntoStaticStr, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 #[strum(const_into_str)]
 pub enum LogLevel {
@@ -13,6 +13,8 @@ pub enum LogLevel {
     Info,
     #[strum(serialize = "debug")]
     Debug,
+    #[strum(serialize = "silent")]
+    Silent,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -34,6 +36,7 @@ mod tests {
         assert_eq!(Some(LogLevel::Warning), iter.next());
         assert_eq!(Some(LogLevel::Info), iter.next());
         assert_eq!(Some(LogLevel::Debug), iter.next());
+        assert_eq!(Some(LogLevel::Silent), iter.next());
         assert_eq!(None, iter.next());
     }
 
@@ -43,5 +46,6 @@ mod tests {
         assert_eq!(LogLevel::Warning.into_str(), "warning");
         assert_eq!(LogLevel::Info.into_str(), "info");
         assert_eq!(LogLevel::Debug.into_str(), "debug");
+        assert_eq!(LogLevel::Silent.into_str(), "silent");
     }
 }
