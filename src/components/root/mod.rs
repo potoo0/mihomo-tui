@@ -15,6 +15,7 @@ use tracing::{debug, info};
 use self::connection_stream::ConnectionStreamHub;
 use self::render_gates::TabRenderRequesters;
 use crate::app::action::Action;
+use crate::app::message::{MsgBoxKind, MsgBoxRequest};
 use crate::components::connections::{
     ConnectionBatchTerminateComponent, ConnectionDetailComponent, ConnectionTerminateComponent,
     ConnectionsComponent, ConnectionsSettingComponent,
@@ -61,9 +62,6 @@ pub struct RootComponent {
     idle_tabs: HashMap<ComponentId, u16>,
     components: HashMap<ComponentId, Box<dyn Component>>,
 
-    /// UI priority (input & render): `msg_box` > `focused` > `popups` > normal.
-    /// Message box lifecycle is owned and eagerly cleared by RootComponent
-    msg_box: Option<MsgBoxComponent>,
     focused: Option<FocusTarget>,
     popups: Vec<PopupId>,
 }
@@ -83,7 +81,6 @@ impl RootComponent {
             popups: Default::default(),
             focused: Default::default(),
             idle_tabs: Default::default(),
-            msg_box: Default::default(),
             components,
             render_requesters: TabRenderRequesters::new(ctx.render.clone()),
             connections: ConnectionStreamHub::new(),
@@ -136,6 +133,7 @@ impl RootComponent {
             PopupId::ProxySetting => Box::new(ProxySettingComponent::new(ctx)?),
             PopupId::ProxyProviderDetail => Box::new(ProxyProviderDetailComponent::new(ctx)?),
             PopupId::DnsQuery => Box::new(DnsQueryComponent::new(ctx)),
+            PopupId::MsgBox => Box::new(MsgBoxComponent::default()),
         })
     }
 
@@ -166,6 +164,13 @@ impl RootComponent {
         tx.send(Action::Focus(FocusTarget::Popup(id)))?;
 
         Ok(())
+    }
+
+    /// Shows a message-box popup, replacing any message box already on display.
+    fn show_msg_box(&mut self, request: MsgBoxRequest) -> Result<()> {
+        let component = self.get_or_start(ComponentId::Popup(PopupId::MsgBox))?;
+        component.update(Action::MsgBox(request))?;
+        self.open_popup(PopupId::MsgBox)
     }
 
     fn close_popup(&mut self, id: PopupId) -> Result<()> {
@@ -275,8 +280,7 @@ impl RootComponent {
                 KeyCode::Char('u')
                     if key.modifiers == KeyModifiers::CONTROL
                         && self.popups.is_empty()
-                        && self.focused.is_none()
-                        && self.msg_box.is_none() =>
+                        && self.focused.is_none() =>
                 {
                     return Some(Action::AppUpdateRequest);
                 }
@@ -305,14 +309,6 @@ impl Component for RootComponent {
         // handle global shortcuts
         if let Some(action) = self.handle_global_shortcut(key) {
             return Ok(Some(action));
-        }
-
-        // The message box component
-        if let Some(msg_box) = &self.msg_box {
-            if msg_box.should_close_on_key(key) {
-                self.msg_box = None;
-            }
-            return Ok(None);
         }
 
         // The focused component exclusively handles key events.
@@ -353,12 +349,16 @@ impl Component for RootComponent {
             }
             Action::Quit => self.connections.stop(),
             Action::Tick => self.on_tick(),
-            Action::Error(err) => {
-                self.msg_box = Some(MsgBoxComponent::error(err));
+            Action::Error(message) => {
+                self.show_msg_box((MsgBoxKind::Error, message).into())?;
                 return Ok(None);
             }
-            Action::Info(info) => {
-                self.msg_box = Some(MsgBoxComponent::info(info));
+            Action::Info(message) => {
+                self.show_msg_box((MsgBoxKind::Info, message).into())?;
+                return Ok(None);
+            }
+            Action::MsgBox(request) => {
+                self.show_msg_box(request)?;
                 return Ok(None);
             }
             Action::TabSwitch(to) => {
@@ -464,7 +464,6 @@ impl Component for RootComponent {
         for popup in self.popups.clone() {
             self.get_or_start(popup)?.draw(frame, chunks[1])?;
         }
-        self.msg_box.as_ref().map(|c| c.draw(frame, area)).transpose()?;
 
         // draw footer
         // get last row of main area for footer, with margin left/right = 1

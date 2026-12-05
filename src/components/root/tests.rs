@@ -178,8 +178,12 @@ fn closing_a_lower_popup_and_dismissing_a_message_keep_the_top_popup() {
     assert_eq!(root.focused, Some(FocusTarget::Popup(PopupId::Language)));
 
     dispatch(&mut root, &mut rx, Action::Error(("titles.error", "test error").into()));
-    root.handle_key_event(KeyEvent::from(KeyCode::Esc)).unwrap();
-    assert!(root.msg_box.is_none());
+    assert_eq!(root.popups.last(), Some(&PopupId::MsgBox));
+    assert_eq!(root.focused, Some(FocusTarget::Popup(PopupId::MsgBox)));
+    if let Some(action) = root.handle_key_event(KeyEvent::from(KeyCode::Esc)).unwrap() {
+        dispatch(&mut root, &mut rx, action);
+    }
+    assert!(!root.popups.contains(&PopupId::MsgBox));
     assert!(root.components.contains_key(&ComponentId::Popup(PopupId::Language)));
     assert_eq!(root.popups, [PopupId::Language]);
     assert_eq!(root.focused, Some(FocusTarget::Popup(PopupId::Language)));

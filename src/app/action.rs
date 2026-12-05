@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::app::message::AppMessage;
+use crate::app::message::{AppMessage, MsgBoxRequest};
 use crate::components::{ComponentId, FocusTarget};
 use crate::models::proxy::Proxy;
 use crate::models::{Connection, Version};
@@ -26,6 +26,8 @@ pub enum Action {
     Unfocus(FocusTarget),
     Info(AppMessage),
     Error(AppMessage),
+    /// Show a message-box popup; replaces any message box already on display.
+    MsgBox(MsgBoxRequest),
     AppUpdateRequest,
     SelfUpdate(bool),
     RefreshVersion,

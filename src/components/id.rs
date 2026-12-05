@@ -85,6 +85,7 @@ pub enum PopupId {
     ProxySetting,
     ProxyProviderDetail,
     DnsQuery,
+    MsgBox,
 }
 
 impl PopupId {

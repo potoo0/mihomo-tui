@@ -24,7 +24,7 @@ indexmap = { version = "2", features = ["serde"] }
 json5 = "1.3"
 libc = "0.2.175"
 nucleo-matcher = "0.3"
-ratatui = { version = "0.30", features = ["crossterm"] }
+ratatui = { version = "0.30", features = ["crossterm", "unstable-rendered-line-info"] }
 # Note: rustls-platform-verifier has a known initialization issue on Android (seanmonstar/reqwest#2966).
 reqwest = { version = "0.13.5", default-features = false, features = [
     "charset",
