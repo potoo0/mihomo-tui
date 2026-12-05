@@ -27,7 +27,7 @@ use crate::store::proxy::{ProviderView, ProxyProviderDetailSetting, ProxyProvide
 use crate::ui::layout::space_between_many;
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
-use crate::ui::shortcut::{Fragment, Shortcut};
+use crate::ui::shortcut::Shortcut;
 use crate::ui::symbols::key;
 use crate::utils::byte_size::human_bytes;
 use crate::utils::time::format_timestamp;
@@ -311,7 +311,7 @@ impl SubTabComponent for ProxyProvidersComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
         vec![
             super::navigation_shortcut(),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.detail")]),
+            Shortcut::key_label(key::ENTER, "shortcuts.detail"),
             shortcut!("setting", 0),
             shortcut!("test", 0),
             shortcut!("refresh", 0),

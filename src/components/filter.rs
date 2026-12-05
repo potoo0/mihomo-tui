@@ -89,7 +89,7 @@ impl Component for FilterComponent {
                 Fragment::label("shortcuts.delete").compact_sep("/"),
                 Fragment::key("Del/C-Del").compact("Del"),
             ]),
-            Shortcut::new(vec![Fragment::key("C-Y"), Fragment::label("shortcuts.yank")]),
+            Shortcut::key_label("C-Y", "shortcuts.yank"),
             Shortcut::new(vec![
                 Fragment::key("Home"),
                 Fragment::label("shortcuts.jump").compact_sep("/"),

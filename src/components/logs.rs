@@ -261,7 +261,7 @@ impl Component for LogsComponent {
                 Fragment::sep("/"),
                 Fragment::key(arrow::RIGHT),
             ]),
-            Shortcut::new(vec![Fragment::key("Esc"), Fragment::label("shortcuts.live")]),
+            Shortcut::key_label("Esc", "shortcuts.live"),
         ]
     }
 

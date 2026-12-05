@@ -208,8 +208,8 @@ impl Component for UpdatesComponent {
                 Fragment::label("shortcuts.nav"),
                 Fragment::key(key::TAB),
             ]),
-            Shortcut::new(vec![Fragment::key("Space"), Fragment::label("shortcuts.toggle")]),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.upgrade")]),
+            Shortcut::key_label("Space", "shortcuts.toggle"),
+            Shortcut::key_label(key::ENTER, "shortcuts.upgrade"),
             shortcut!("refresh", 0),
         ]
     }

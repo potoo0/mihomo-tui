@@ -215,7 +215,7 @@ impl Component for ProxySettingComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
         vec![
             Shortcut::new(vec![Fragment::key("Esc"), Fragment::label("shortcuts.cancel").hidden()]),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.confirm")]),
+            Shortcut::key_label(key::ENTER, "shortcuts.confirm"),
             Shortcut::new(vec![
                 Fragment::key(key::SHIFT_TAB),
                 Fragment::label("shortcuts.nav").compact_sep("/"),

@@ -470,15 +470,15 @@ impl Component for ConnectionsComponent {
                 Fragment::label("shortcuts.width").compact("shortcuts.width_short"),
                 Fragment::key("+"),
             ]),
-            Shortcut::new(vec![Fragment::key("Del"), Fragment::label("shortcuts.reset")]),
+            Shortcut::key_label("Del", "shortcuts.reset"),
             Shortcut::new(vec![
                 Fragment::fuse_key("terminate", 0),
                 Fragment::label("shortcuts.terminate").compact("shortcuts.terminate_short"),
                 Fragment::key("T"),
             ]),
             shortcut!("capture", 0),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.detail")]),
-            Shortcut::new(vec![Fragment::key("Esc"), Fragment::label("shortcuts.live")]),
+            Shortcut::key_label(key::ENTER, "shortcuts.detail"),
+            Shortcut::key_label("Esc", "shortcuts.live"),
             shortcut!("setting", 0),
         ]
     }

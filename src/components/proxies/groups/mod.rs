@@ -26,7 +26,7 @@ use crate::store::hub::StoreRef;
 use crate::store::proxy::{Proxies, ProxyDetailSetting, ProxySetting, ProxyView};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
-use crate::ui::shortcut::{Fragment, Shortcut};
+use crate::ui::shortcut::Shortcut;
 use crate::ui::symbols::key;
 
 const CARD_HEIGHT: u16 = 4;
@@ -228,7 +228,7 @@ impl SubTabComponent for ProxyGroupsComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
         vec![
             super::navigation_shortcut(),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.detail")]),
+            Shortcut::key_label(key::ENTER, "shortcuts.detail"),
             shortcut!("setting", 0),
             shortcut!("test", 0),
             shortcut!("refresh", 0),

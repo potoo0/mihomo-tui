@@ -272,13 +272,11 @@ shortcuts.live: 实时
 shortcuts.move: 移动
 shortcuts.nav: 移动
 shortcuts.no: 取消
-shortcuts.page: 翻页
 shortcuts.pane: 面板
 shortcuts.query: 查询
 shortcuts.quit: 退出
 shortcuts.refresh: 刷新
 shortcuts.reset: 重置
-shortcuts.scroll: 滚动
 shortcuts.select: 选择
 shortcuts.setting: 设置
 shortcuts.sort: 排序

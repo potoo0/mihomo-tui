@@ -115,14 +115,37 @@ pub enum ShortcutMode {
     Compact,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Shortcut {
-    parts: Vec<Fragment>,
+    parts: ShortcutParts,
+}
+
+#[derive(Debug, Clone)]
+enum ShortcutParts {
+    KeyLabel([Fragment; 2]),
+    Fragments(Vec<Fragment>),
+}
+
+impl PartialEq for Shortcut {
+    fn eq(&self, other: &Self) -> bool {
+        self.parts() == other.parts()
+    }
 }
 
 impl Shortcut {
     pub fn new(parts: Vec<Fragment>) -> Self {
-        Self { parts }
+        Self { parts: ShortcutParts::Fragments(parts) }
+    }
+
+    pub const fn key_label(key: &'static str, label: &'static str) -> Self {
+        Self { parts: ShortcutParts::KeyLabel([Fragment::key(key), Fragment::label(label)]) }
+    }
+
+    fn parts(&self) -> &[Fragment] {
+        match &self.parts {
+            ShortcutParts::KeyLabel(parts) => parts,
+            ShortcutParts::Fragments(parts) => parts,
+        }
     }
 
     pub fn into_spans<'a>(self, hl_style: Option<Style>) -> Vec<Span<'a>> {
@@ -140,12 +163,13 @@ impl Shortcut {
         let style = hl_style.unwrap_or_else(|| Style::default().fg(DEFAULT_HL_COLOR));
         // Labels are separated from neighboring keycaps by a single space;
         // consecutive keycaps and separators stay tight (e.g. `PgUp/PgDn`).
-        let mut spans = Vec::with_capacity(self.parts.len() + 2);
+        let parts = self.parts();
+        let mut spans = Vec::with_capacity(parts.len() + 2);
         let mut label_before = false;
         let mut idx = 0;
 
-        while idx < self.parts.len() {
-            let Some(piece) = self.parts[idx].resolve(mode) else {
+        while idx < parts.len() {
+            let Some(piece) = parts[idx].resolve(mode) else {
                 idx += 1;
                 continue;
             };
@@ -154,7 +178,7 @@ impl Shortcut {
             // word shape: `y` + `yes` renders as `yes` with `y` highlighted,
             // and `n` + `dns` as `dns` with `n` highlighted at its index.
             if let FragmentKind::FuseKey { word: fuse_word, idx: fuse_idx } = piece
-                && let Some(next) = next_label(&self.parts[idx + 1..], mode)
+                && let Some(next) = next_label(&parts[idx + 1..], mode)
                 && let Cow::Borrowed(label) = translate_label(next.label)
                 && label.is_ascii()
                 && label.get(..=fuse_idx) == fuse_word.get(..=fuse_idx)
@@ -359,7 +383,7 @@ mod tests {
         ];
 
         for case in cases {
-            assert_eq!(case.shortcut.parts, case.parts, "{}: parts", case.name);
+            assert_eq!(case.shortcut.parts(), case.parts, "{}: parts", case.name);
             let spans = case.shortcut.spans_for(ShortcutMode::Full, None);
             assert_eq!(contents(&spans), case.spans, "{}: spans", case.name);
             assert_eq!(
@@ -373,10 +397,14 @@ mod tests {
 
     #[test]
     fn labels_are_spaced_from_keycaps_once() {
-        let shortcut =
-            Shortcut::new(vec![Fragment::key("Del"), Fragment::label("shortcuts.reset")]);
-        let spans = shortcut.spans_for(ShortcutMode::Full, None);
+        const SHORTCUT: Shortcut = Shortcut::key_label("Del", "shortcuts.reset");
+        let shortcut = SHORTCUT;
+        assert_eq!(
+            shortcut,
+            Shortcut::new(vec![Fragment::key("Del"), Fragment::label("shortcuts.reset")])
+        );
 
+        let spans = shortcut.spans_for(ShortcutMode::Full, None);
         assert_eq!(contents(&spans), ["Del", " ", "reset"]);
     }
 
@@ -415,10 +443,10 @@ mod tests {
                 name: "sep collapses label between keys",
                 shortcut: Shortcut::new(vec![
                     Fragment::key(arrow::UP),
-                    Fragment::label("shortcuts.scroll").compact_sep("/"),
+                    Fragment::label("shortcuts.nav").compact_sep("/"),
                     Fragment::key(arrow::DOWN),
                 ]),
-                full: vec!["↑", " ", "scroll", " ", "↓"],
+                full: vec!["↑", " ", "nav", " ", "↓"],
                 compact: vec!["↑", "/", "↓"],
             },
         ];

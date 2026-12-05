@@ -74,7 +74,7 @@ impl SettingPane for ColumnsSettingPane {
                 Fragment::label("shortcuts.move").compact_sep("/"),
                 Fragment::key(concatcp!("C-", arrow::RIGHT)),
             ]),
-            Shortcut::new(vec![Fragment::key("Space"), Fragment::label("shortcuts.toggle")]),
+            Shortcut::key_label("Space", "shortcuts.toggle"),
             shortcut!("all", 0),
             shortcut!("invert", 0),
         ]

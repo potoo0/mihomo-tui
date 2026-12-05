@@ -235,8 +235,8 @@ impl Component for ConnectionsSettingComponent {
                 Fragment::label("shortcuts.pane").compact_sep("/"),
                 Fragment::key(key::TAB),
             ]),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.apply")]),
-            Shortcut::new(vec![Fragment::key("Esc"), Fragment::label("shortcuts.cancel")]),
+            Shortcut::key_label(key::ENTER, "shortcuts.apply"),
+            Shortcut::key_label("Esc", "shortcuts.cancel"),
         ]
     }
 

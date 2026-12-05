@@ -272,13 +272,11 @@ shortcuts.live: live
 shortcuts.move: move
 shortcuts.nav: nav
 shortcuts.no: 'no'
-shortcuts.page: page
 shortcuts.pane: pane
 shortcuts.query: query
 shortcuts.quit: quit
 shortcuts.refresh: refresh
 shortcuts.reset: reset
-shortcuts.scroll: scroll
 shortcuts.select: sel
 shortcuts.setting: setting
 shortcuts.sort: sort

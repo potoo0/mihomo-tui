@@ -48,28 +48,32 @@ impl PopupComponent for LanguageComponent {
 
 impl Component for LanguageComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
-        let mut shortcuts = vec![
+        let nav = if self.scrollable {
+            Shortcut::new(vec![
+                Fragment::key(arrow::UP),
+                Fragment::sep("/"),
+                Fragment::key("PgUp"),
+                Fragment::sep("/"),
+                Fragment::key("g"),
+                Fragment::label("shortcuts.nav").compact_sep("/"),
+                Fragment::key("G"),
+                Fragment::sep("/"),
+                Fragment::key("PgDn"),
+                Fragment::sep("/"),
+                Fragment::key(arrow::DOWN),
+            ])
+        } else {
             Shortcut::new(vec![
                 Fragment::key(arrow::UP),
                 Fragment::label("shortcuts.nav"),
                 Fragment::key(arrow::DOWN),
-            ]),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.apply")]),
-            Shortcut::new(vec![Fragment::key("Esc"), Fragment::label("shortcuts.cancel")]),
-        ];
-        if self.scrollable {
-            shortcuts.push(Shortcut::new(vec![
-                Fragment::key("PgUp"),
-                Fragment::label("shortcuts.page"),
-                Fragment::key("PgDn"),
-            ]));
-            shortcuts.push(Shortcut::new(vec![
-                Fragment::key("g"),
-                Fragment::label("shortcuts.jump"),
-                Fragment::key("G"),
-            ]));
-        }
-        shortcuts
+            ])
+        };
+        vec![
+            nav,
+            Shortcut::key_label(key::ENTER, "shortcuts.apply"),
+            Shortcut::key_label("Esc", "shortcuts.cancel"),
+        ]
     }
 
     fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {

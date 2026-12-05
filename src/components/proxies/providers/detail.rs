@@ -364,7 +364,7 @@ impl Component for ProxyProviderDetailComponent {
                 Fragment::label("shortcuts.width").compact("shortcuts.width_short"),
                 Fragment::key("+"),
             ]),
-            Shortcut::new(vec![Fragment::key("Esc"), Fragment::label("shortcuts.back")]),
+            Shortcut::key_label("Esc", "shortcuts.back"),
             shortcut!("test", 0),
             shortcut!("update", 0),
             shortcut!("refresh", 0),

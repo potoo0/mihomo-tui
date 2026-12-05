@@ -68,13 +68,16 @@ impl Component for ProxyInspectComponent {
             ]),
             Shortcut::new(vec![
                 Fragment::key(arrow::UP),
-                Fragment::label("shortcuts.scroll"),
+                Fragment::sep("/"),
+                Fragment::key("PgUp").compact("PU"),
+                Fragment::sep("/"),
+                Fragment::key("g"),
+                Fragment::label("shortcuts.nav").compact_sep("/"),
+                Fragment::key("G"),
+                Fragment::sep("/"),
+                Fragment::key("PgDn").compact("PD"),
+                Fragment::sep("/"),
                 Fragment::key(arrow::DOWN),
-            ]),
-            Shortcut::new(vec![
-                Fragment::key("PgUp"),
-                Fragment::label("shortcuts.page"),
-                Fragment::key("PgDn"),
             ]),
         ]
     }

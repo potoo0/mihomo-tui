@@ -461,14 +461,14 @@ impl Component for ProxyDetailComponent {
                 Fragment::key("]"),
             ]),
             shortcut!("cur", 0),
-            Shortcut::new(vec![Fragment::key(key::ENTER), Fragment::label("shortcuts.select")]),
+            Shortcut::key_label(key::ENTER, "shortcuts.select"),
             shortcut!("inspect", 0),
             Shortcut::new(vec![
                 Fragment::key("-"),
                 Fragment::label("shortcuts.width").compact("shortcuts.width_short"),
                 Fragment::key("+"),
             ]),
-            Shortcut::new(vec![Fragment::key("Esc"), Fragment::label("shortcuts.back")]),
+            Shortcut::key_label("Esc", "shortcuts.back"),
             shortcut!("test", 0),
             shortcut!("refresh", 0),
         ]

@@ -464,20 +464,20 @@ impl Component for CoreConfigComponent {
                     ]),
                     Shortcut::new(vec![
                         Fragment::key(arrow::UP),
-                        Fragment::label("shortcuts.scroll").compact_sep("/"),
-                        Fragment::key(arrow::DOWN),
-                    ]),
-                    Shortcut::new(vec![
+                        Fragment::sep("/"),
                         Fragment::key("PgUp"),
-                        Fragment::label("shortcuts.page").compact_sep("/"),
+                        Fragment::sep("/"),
+                        Fragment::key("g"),
+                        Fragment::label("shortcuts.nav").compact_sep("/"),
+                        Fragment::key("G"),
+                        Fragment::sep("/"),
                         Fragment::key("PgDn"),
+                        Fragment::sep("/"),
+                        Fragment::key(arrow::DOWN),
                     ]),
                     shortcut!("edit", 0),
                     shortcut!("discard", 0),
-                    Shortcut::new(vec![
-                        Fragment::key(key::ENTER),
-                        Fragment::label("shortcuts.submit"),
-                    ]),
+                    Shortcut::key_label(key::ENTER, "shortcuts.submit"),
                     shortcut!("dns", 1),
                 ]
             }
@@ -488,10 +488,7 @@ impl Component for CoreConfigComponent {
                         Fragment::label("shortcuts.nav").compact_sep("/"),
                         Fragment::key(key::TAB),
                     ]),
-                    Shortcut::new(vec![
-                        Fragment::key(key::ENTER),
-                        Fragment::label("shortcuts.execute"),
-                    ]),
+                    Shortcut::key_label(key::ENTER, "shortcuts.execute"),
                     shortcut!("dns", 1),
                 ]
             }
