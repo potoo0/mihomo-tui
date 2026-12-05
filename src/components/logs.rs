@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, List, ListItem, ListState};
 use ringbuffer::RingBuffer;
 use strum::IntoEnumIterator;
-use throbber_widgets_tui::{Throbber, ThrobberState};
+use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
@@ -28,6 +28,7 @@ use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::{DEFAULT_HL_COLOR, Fragment, Shortcut};
+use crate::ui::status::{Status, StatusWidget};
 use crate::ui::symbols::arrow;
 use crate::utils::columns::filter_placeholder;
 use crate::utils::filter::FilterPattern;
@@ -197,22 +198,9 @@ impl LogsComponent {
             self.navigator.focused.map(|v| v.saturating_sub(self.navigator.scroller.pos()));
         frame.render_stateful_widget(logs, area, &mut self.list_state);
 
-        let (throbber_label, throbber_color) = if self.live_mode.load(Ordering::Relaxed) {
-            ("status.live", Color::Green)
-        } else {
-            ("status.paused", Color::Red)
-        };
-        let symbol = Throbber::default()
-            .label(rust_i18n::t!(throbber_label))
-            .style(Style::default().bg(throbber_color).bold())
-            .throbber_style(Style::default().bg(throbber_color).bold())
-            .throbber_set(throbber_widgets_tui::BRAILLE_SIX)
-            .use_type(throbber_widgets_tui::WhichUse::Spin);
-        frame.render_stateful_widget(
-            symbol,
-            Rect::new(area.right().saturating_sub(9), area.y, 8, 1),
-            &mut self.throbber_state,
-        );
+        let status =
+            if self.live_mode.load(Ordering::Relaxed) { Status::Live } else { Status::Paused };
+        frame.render_stateful_widget(StatusWidget::new(status), area, &mut self.throbber_state);
     }
 
     fn live_mode(&mut self, live_mode: bool) {

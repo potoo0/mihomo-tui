@@ -10,7 +10,7 @@ use ratatui::prelude::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Padding, Paragraph, Row, Table, TableState};
 use strum::VariantArray;
-use throbber_widgets_tui::{BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
+use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::sync::oneshot;
 use tui_input::Input;
@@ -24,6 +24,7 @@ use crate::ui::input::{KeyOutcome, input_request};
 use crate::ui::layout::{padded_title, popup_area, top_title_line};
 use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::{Fragment, Shortcut};
+use crate::ui::status::{Status, StatusWidget};
 use crate::ui::symbols::{arrow, key};
 
 const FORM_HEIGHT: u16 = 3;
@@ -251,17 +252,7 @@ impl DnsQueryComponent {
         if !self.loading.load(Ordering::Relaxed) {
             return;
         }
-        let symbol = Throbber::default()
-            .label(rust_i18n::t!("status.querying"))
-            .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_set(BRAILLE_SIX)
-            .use_type(WhichUse::Spin);
-        frame.render_stateful_widget(
-            symbol,
-            Rect::new(area.right().saturating_sub(11), area.y, 10, 1),
-            &mut self.throbber,
-        );
+        frame.render_stateful_widget(StatusWidget::new(Status::Querying), area, &mut self.throbber);
     }
 
     fn render_form(&self, frame: &mut Frame, area: Rect) {

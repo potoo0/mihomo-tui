@@ -9,7 +9,6 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType};
 use strum::{EnumIter, IntoEnumIterator};
-use throbber_widgets_tui::{BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
 
 use self::list::RuleListComponent;
 use self::providers::RuleProvidersComponent;
@@ -185,20 +184,6 @@ fn sub_tab_block(active: RuleSubTab, focused: Option<usize>, count: usize) -> Bl
     }
     spans.push(Span::raw(TOP_TITLE_RIGHT));
     Block::bordered().border_type(BorderType::Rounded).title(Line::from(spans))
-}
-
-fn render_status(frame: &mut Frame, area: Rect, label: &str, state: &mut ThrobberState) {
-    let symbol = Throbber::default()
-        .label(rust_i18n::t!(label))
-        .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-        .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-        .throbber_set(BRAILLE_SIX)
-        .use_type(WhichUse::Spin);
-    frame.render_stateful_widget(
-        symbol,
-        Rect::new(area.right().saturating_sub(11), area.y, 10, 1),
-        state,
-    );
 }
 
 fn navigation_shortcut() -> Shortcut {

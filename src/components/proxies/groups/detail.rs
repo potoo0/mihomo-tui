@@ -5,10 +5,10 @@ use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::Color;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Paragraph};
-use throbber_widgets_tui::{BLACK_CIRCLE, BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
+use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::{debug, error, info, warn};
 
@@ -363,35 +363,6 @@ impl ProxyDetailComponent {
         )
     }
 
-    fn render_throbber(&mut self, frame: &mut Frame, area: Rect) {
-        if self.pending_test.load(Ordering::Relaxed) > 0 {
-            let symbol = Throbber::default()
-                .label(rust_i18n::t!("status.testing"))
-                .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_set(BLACK_CIRCLE)
-                .use_type(WhichUse::Spin);
-            frame.render_stateful_widget(
-                symbol,
-                Rect::new(area.right().saturating_sub(20), area.y, 9, 1),
-                &mut self.pending_test_throbber,
-            );
-        }
-        if self.loading.load(Ordering::Relaxed) {
-            let symbol = Throbber::default()
-                .label(rust_i18n::t!("status.loading"))
-                .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-                .throbber_set(BRAILLE_SIX)
-                .use_type(WhichUse::Spin);
-            frame.render_stateful_widget(
-                symbol,
-                Rect::new(area.right().saturating_sub(10), area.y, 9, 1),
-                &mut self.throbber,
-            );
-        }
-    }
-
     fn render_card(
         threshold: LatencyThreshold,
         group: &Proxy,
@@ -654,7 +625,12 @@ impl Component for ProxyDetailComponent {
         let content_area = block.inner(area);
         let block = self.with_width_hint(block, content_area);
         frame.render_widget(block, area);
-        self.render_throbber(frame, area);
+        super::super::render_status(
+            frame,
+            area,
+            self.loading.load(Ordering::Relaxed).then_some(&self.throbber),
+            (self.pending_test.load(Ordering::Relaxed) > 0).then_some(&self.pending_test_throbber),
+        );
 
         self.render_cards(&proxy, frame, content_area);
         self.navigator.render(frame, area.inner(Margin::new(0, 1)));

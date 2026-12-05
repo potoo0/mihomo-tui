@@ -22,6 +22,7 @@ use crate::store::rules::{RULE_COLS, Rules};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::Shortcut;
+use crate::ui::status::{Status, StatusWidget};
 use crate::utils::columns::filter_placeholder;
 use crate::utils::filter::FilterPattern;
 
@@ -195,7 +196,7 @@ impl RuleListComponent {
             return;
         }
 
-        super::render_status(frame, area, "status.loading", &mut self.throbber);
+        frame.render_stateful_widget(StatusWidget::new(Status::Loading), area, &mut self.throbber);
     }
 
     fn render_rules(&mut self, frame: &mut Frame, area: Rect) {

@@ -12,7 +12,7 @@ use ratatui::widgets::{Block, BorderType, Paragraph};
 use serde::Serialize;
 use serde_json::{Serializer, Value};
 use tempfile::{Builder, NamedTempFile};
-use throbber_widgets_tui::{BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
+use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::{error, info, warn};
 
@@ -28,6 +28,7 @@ use crate::ui::layout::{dashed_title_line, top_title_line};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollbar::Scroller;
 use crate::ui::shortcut::{Fragment, Shortcut};
+use crate::ui::status::{Status, StatusWidget};
 use crate::ui::symbols::{arrow, key};
 use crate::utils::editor::resolve_editor;
 use crate::utils::json5_formatter::{Json5Formatter, collect_paths, extract_comments};
@@ -427,17 +428,7 @@ impl CoreConfigComponent {
         if !self.loading.load(Ordering::Relaxed) {
             return;
         }
-        let symbol = Throbber::default()
-            .label(rust_i18n::t!("status.loading"))
-            .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_set(BRAILLE_SIX)
-            .use_type(WhichUse::Spin);
-        frame.render_stateful_widget(
-            symbol,
-            Rect::new(area.right().saturating_sub(10), area.y, 9, 1),
-            &mut self.throbber,
-        );
+        frame.render_stateful_widget(StatusWidget::new(Status::Loading), area, &mut self.throbber);
     }
 
     fn render_actions(&mut self, frame: &mut Frame, area: Rect) {

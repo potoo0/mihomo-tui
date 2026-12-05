@@ -1,4 +1,5 @@
 pub const SUPERSCRIPT: [&str; 10] = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
+pub const PAUSE: &str = "Ⅱ";
 
 pub mod key {
     use const_format::concatcp;

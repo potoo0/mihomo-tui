@@ -10,7 +10,7 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType};
 use strum::{EnumIter, IntoEnumIterator};
-use throbber_widgets_tui::{BLACK_CIRCLE, BRAILLE_SIX, Throbber, ThrobberState, WhichUse};
+use throbber_widgets_tui::ThrobberState;
 
 use self::groups::ProxyGroupsComponent;
 pub(super) use self::groups::{ProxyDetailComponent, ProxyInspectComponent};
@@ -25,6 +25,7 @@ use crate::components::{
 use crate::store::hub::{StoreLifecycle, StoreRef};
 use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT};
 use crate::ui::shortcut::{Fragment, Shortcut};
+use crate::ui::status::{Status, StatusLine};
 use crate::ui::symbols::{arrow, key};
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, EnumIter)]
@@ -192,35 +193,14 @@ fn sub_tab_block(active: ProxySubTab, count: usize) -> Block<'static> {
 fn render_status(
     frame: &mut Frame,
     area: Rect,
-    loading: Option<&mut ThrobberState>,
-    testing: Option<&mut ThrobberState>,
+    loading: Option<&ThrobberState>,
+    testing: Option<&ThrobberState>,
 ) {
-    if let Some(state) = testing {
-        let symbol = Throbber::default()
-            .label(rust_i18n::t!("status.testing"))
-            .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_set(BLACK_CIRCLE)
-            .use_type(WhichUse::Spin);
-        frame.render_stateful_widget(
-            symbol,
-            Rect::new(area.right().saturating_sub(20), area.y, 9, 1),
-            state,
-        );
-    }
-    if let Some(state) = loading {
-        let symbol = Throbber::default()
-            .label(rust_i18n::t!("status.loading"))
-            .style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_style(Style::default().fg(Color::White).bg(Color::Green).bold())
-            .throbber_set(BRAILLE_SIX)
-            .use_type(WhichUse::Spin);
-        frame.render_stateful_widget(
-            symbol,
-            Rect::new(area.right().saturating_sub(10), area.y, 9, 1),
-            state,
-        );
-    }
+    let statuses = [
+        testing.map(|state| (Status::Testing, Some(state))),
+        loading.map(|state| (Status::Loading, Some(state))),
+    ];
+    frame.render_widget(StatusLine::from(statuses), area);
 }
 
 fn navigation_shortcut() -> Shortcut {

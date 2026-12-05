@@ -384,9 +384,8 @@ impl SubTabComponent for ProxyProvidersComponent {
         super::render_status(
             frame,
             area,
-            self.loading.load(Ordering::Relaxed).then_some(&mut self.throbber),
-            (self.pending_test.load(Ordering::Relaxed) > 0)
-                .then_some(&mut self.pending_test_throbber),
+            self.loading.load(Ordering::Relaxed).then_some(&self.throbber),
+            (self.pending_test.load(Ordering::Relaxed) > 0).then_some(&self.pending_test_throbber),
         );
         self.navigator.render(frame, area.inner(Margin::new(0, 1)));
 

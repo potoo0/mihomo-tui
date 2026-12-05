@@ -20,6 +20,7 @@ use crate::store::rules::{RULE_PROVIDER_COLS, RuleProviders};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::Shortcut;
+use crate::ui::status::{Status, StatusWidget};
 use crate::utils::columns::filter_placeholder;
 use crate::utils::filter::FilterPattern;
 
@@ -166,9 +167,9 @@ impl RuleProvidersComponent {
         if !self.is_busy() {
             return;
         }
-        let label =
-            if self.loading.load(Ordering::Relaxed) { "status.loading" } else { "status.updating" };
-        super::render_status(frame, area, label, &mut self.throbber);
+        let status =
+            if self.loading.load(Ordering::Relaxed) { Status::Loading } else { Status::Updating };
+        frame.render_stateful_widget(StatusWidget::new(status), area, &mut self.throbber);
     }
 
     fn render_table(&mut self, frame: &mut Frame, area: Rect) {

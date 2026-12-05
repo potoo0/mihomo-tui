@@ -8,5 +8,6 @@ pub mod render;
 pub mod scrollable_navigator;
 pub mod scrollbar;
 pub mod shortcut;
+pub mod status;
 pub mod symbols;
 pub mod terminal;

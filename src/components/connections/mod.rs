@@ -16,7 +16,7 @@ use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Cell, Row, Table, TableState};
 use ringbuffer::RingBuffer;
-use throbber_widgets_tui::{BRAILLE_SIX, CANADIAN, Throbber, ThrobberState, WhichUse};
+use throbber_widgets_tui::ThrobberState;
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::mpsc::{Receiver, UnboundedSender};
 use tokio_util::sync::CancellationToken;
@@ -39,6 +39,7 @@ use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::{Fragment, Shortcut};
+use crate::ui::status::{Status, StatusLine};
 use crate::ui::symbols::{arrow, key, triangle};
 use crate::utils::columns::{TextResolver, filter_placeholder};
 
@@ -63,7 +64,6 @@ pub struct ConnectionsComponent {
     live_throbber: ThrobberState,
 
     capture_mode: Arc<AtomicBool>,
-    capture_throbber: ThrobberState,
 }
 
 impl ConnectionsComponent {
@@ -95,7 +95,6 @@ impl ConnectionsComponent {
             live_mode: Arc::new(AtomicBool::new(true)),
             live_throbber: Default::default(),
             capture_mode: Default::default(),
-            capture_throbber: Default::default(),
         })
     }
 
@@ -135,36 +134,15 @@ impl ConnectionsComponent {
         Ok(())
     }
 
-    fn render_throbber(&mut self, frame: &mut Frame, area: Rect) {
-        if self.capture_mode.load(Ordering::Relaxed) {
-            let symbol = Throbber::default()
-                .label(rust_i18n::t!("status.capture"))
-                .style(Style::default().fg(Color::White).bg(Color::Blue).bold())
-                .throbber_style(Style::default().fg(Color::White).bg(Color::Blue).bold())
-                .throbber_set(CANADIAN)
-                .use_type(WhichUse::Full);
-            frame.render_stateful_widget(
-                symbol,
-                Rect::new(area.right().saturating_sub(20), area.y, 9, 1),
-                &mut self.capture_throbber,
-            );
-        }
-        let (throbber_label, throbber_color) = if self.live_mode.load(Ordering::Relaxed) {
-            ("status.live", Color::Green)
+    fn render_status(&self, frame: &mut Frame, area: Rect) {
+        let capture = self.capture_mode.load(Ordering::Relaxed);
+        let activity = if self.live_mode.load(Ordering::Relaxed) {
+            (Status::Live, Some(&self.live_throbber))
         } else {
-            ("status.paused", Color::Red)
+            (Status::Paused, None)
         };
-        let symbol = Throbber::default()
-            .label(rust_i18n::t!(throbber_label))
-            .style(Style::default().bg(throbber_color).bold())
-            .throbber_style(Style::default().bg(throbber_color).bold())
-            .throbber_set(BRAILLE_SIX)
-            .use_type(WhichUse::Spin);
-        frame.render_stateful_widget(
-            symbol,
-            Rect::new(area.right().saturating_sub(9), area.y, 8, 1),
-            &mut self.live_throbber,
-        );
+        let statuses = [capture.then_some((Status::Capture, None)), Some(activity)];
+        frame.render_widget(StatusLine::from(statuses), area);
     }
 
     fn render_table(&mut self, frame: &mut Frame, area: Rect) {
@@ -620,7 +598,7 @@ impl Component for ConnectionsComponent {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
         self.render_table(frame, area);
-        self.render_throbber(frame, area);
+        self.render_status(frame, area);
         self.navigator.render(frame, area.inner(Margin::new(0, 1)));
 
         Ok(())
@@ -629,10 +607,16 @@ impl Component for ConnectionsComponent {
 
 #[cfg(test)]
 mod tests {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use ratatui::symbols::line::HORIZONTAL;
+
     use super::*;
     use crate::models::sort::SortSpec;
     use crate::store::hub::StoreHub;
     use crate::store::query::QueryState;
+    use crate::ui::status::StatusWidget;
+    use crate::ui::symbols::PAUSE;
 
     fn connection_col_index(id: &str) -> usize {
         CONNECTION_COLS
@@ -650,6 +634,26 @@ mod tests {
             Arc::new(AsyncMutex::new(rx)),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn capture_and_paused_status_share_the_right_edge() {
+        let mut component = component();
+        component.capture_mode.store(true, Ordering::Relaxed);
+        component.live_mode(false);
+        let mut terminal = Terminal::new(TestBackend::new(32, 2)).unwrap();
+        terminal.draw(|frame| component.render_status(frame, frame.area())).unwrap();
+
+        let buffer = terminal.backend().buffer();
+        let capture = (0..31).find(|&x| buffer[(x, 0)].bg == Color::Blue).unwrap();
+        let paused = (0..31).find(|&x| buffer[(x, 0)].bg == Color::Red).unwrap();
+        let state = ThrobberState::default();
+        let capture_width = StatusWidget::new(Status::Capture).line(&state).width();
+        let paused_width = StatusWidget::new(Status::Paused).line(&state).width();
+        assert_eq!(usize::from(paused - capture), capture_width + 1);
+        assert_eq!(buffer[(paused - 1, 0)].symbol(), HORIZONTAL);
+        assert_eq!(usize::from(paused) + paused_width, 31);
+        assert_eq!(buffer[(paused, 0)].symbol(), PAUSE);
     }
 
     fn setting() -> ConnectionsSetting {
