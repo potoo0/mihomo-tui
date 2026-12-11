@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::Command;
 
 use anyhow::Result;
@@ -13,14 +13,15 @@ impl App {
         &self,
         tui: &mut Tui,
         editor: &str,
-        filepath: &PathBuf,
+        args: &[String],
+        filepath: &Path,
     ) -> Result<()> {
-        tui.exit()?;
+        tui.release_terminal()?;
 
         info!("Spawning external editor `{}` for file `{:?}`...", editor, filepath);
         // print to stdout, so that user can see it in terminal
         println!("Spawning external editor `{}` for file `{:?}`...", editor, filepath);
-        match Command::new(editor).arg(filepath).status() {
+        match Command::new(editor).args(args).arg(filepath).status() {
             Ok(status) => {
                 if !status.success() {
                     error!(

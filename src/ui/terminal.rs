@@ -172,6 +172,19 @@ impl Tui {
         Ok(())
     }
 
+    pub fn release_terminal(&mut self) -> Result<()> {
+        self.exit()?;
+        if !self.task.is_finished() {
+            self.enter()?;
+            self.clear_screen()?;
+            anyhow::bail!("Could not pause the terminal input task");
+        }
+
+        // A new input task reuses this channel when the TUI resumes.
+        while self.event_rx.try_recv().is_ok() {}
+        Ok(())
+    }
+
     pub fn cancel(&self) {
         self.cancellation_token.cancel();
     }

@@ -222,7 +222,7 @@ impl CoreConfigComponent {
         let editor = resolve_editor();
         self.editor_state = EditorState::Editing(file);
 
-        Ok(Some(Action::SpawnExternalEditor(editor, filepath)))
+        Ok(Some(Action::SpawnExternalEditor { editor, args: Vec::new(), filepath }))
     }
 
     fn sync_core_config(&mut self) -> Result<()> {

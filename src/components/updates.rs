@@ -238,7 +238,7 @@ impl Component for UpdatesComponent {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
-        let area = popup_area(frame, area, Constraint::Percentage(70), Constraint::Percentage(50));
+        let area = popup_area(frame, area, Constraint::Length(60), Constraint::Length(15));
 
         let block = Block::bordered()
             .border_type(BorderType::Rounded)

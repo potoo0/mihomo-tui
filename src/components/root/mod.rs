@@ -191,20 +191,25 @@ impl RootComponent {
 
         let next_focus = self.popups.last().copied();
         self.focused = next_focus.map(FocusTarget::Popup);
-        let shortcuts = if let Some(next) = next_focus {
-            self.components
-                .get(&ComponentId::Popup(next))
-                .context("popup stack must contain existing components")?
-                .shortcuts()
-        } else {
-            self.get_or_start(self.current_tab)?.shortcuts()
-        };
+        let shortcuts = self.current_shortcuts()?;
         let tx = &self.ctx.actions;
         tx.send(Action::Shortcuts(shortcuts))?;
         if let Some(next_focus) = next_focus {
             tx.send(Action::Focus(FocusTarget::Popup(next_focus)))?;
         }
         Ok(())
+    }
+
+    fn current_shortcuts(&mut self) -> Result<Vec<Shortcut>> {
+        if let Some(&popup) = self.popups.last() {
+            let component = self
+                .components
+                .get(&ComponentId::Popup(popup))
+                .context("popup stack must contain existing components")?;
+            Ok(component.shortcuts())
+        } else {
+            Ok(self.get_or_start(self.current_tab)?.shortcuts())
+        }
     }
 
     fn set_shortcuts(&mut self, shortcuts: Vec<Shortcut>) -> Result<()> {
@@ -302,7 +307,9 @@ impl Component for RootComponent {
         for component in self.components.values_mut() {
             component.start()?;
         }
-        self.start_conn_if_needed()
+        self.start_conn_if_needed()?;
+        self.ctx.actions.send(Action::TabSwitch(self.current_tab))?;
+        Ok(())
     }
 
     fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {
@@ -344,6 +351,11 @@ impl Component for RootComponent {
         let action_tx = self.ctx.actions.clone();
         match action {
             Action::Shortcuts(shortcuts) => {
+                self.set_shortcuts(shortcuts)?;
+                return Ok(None);
+            }
+            Action::RefreshShortcuts => {
+                let shortcuts = self.current_shortcuts()?;
                 self.set_shortcuts(shortcuts)?;
                 return Ok(None);
             }

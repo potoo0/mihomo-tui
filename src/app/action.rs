@@ -32,11 +32,16 @@ pub enum Action {
     SelfUpdate(bool),
     RefreshVersion,
     CoreVersionUpdated(Version),
-    /// Spawn an external editor to edit a file. args: `(editor command, file path)`
-    SpawnExternalEditor(String, PathBuf),
+    SpawnExternalEditor {
+        editor: String,
+        args: Vec<String>,
+        filepath: PathBuf,
+    },
     Help,
     TabSwitch(ComponentId),
     Shortcuts(Vec<Shortcut>),
+    /// Rebuild the footer shortcuts from the active page or topmost popup.
+    RefreshShortcuts,
     ConnectionDetail(Arc<Connection>),
     ConnectionsSetting(Vec<String>),
     ConnectionsSettingChanged,

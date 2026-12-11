@@ -72,10 +72,19 @@ pub fn dashed_title_line<'a, S: Into<Span<'a>>>(title: S, width: u16) -> Line<'a
     ])
 }
 
-pub fn top_title_line<S: Into<Style>>(title: &'_ str, title_style: S) -> Line<'_> {
+/// Translates the title key with `rust_i18n::t!` and decorates the result.
+pub fn top_title_line<S: Into<Style>>(title_key: &'_ str, title_style: S) -> Line<'_> {
+    top_title_line_text(rust_i18n::t!(title_key), title_style)
+}
+
+/// Decorates a title that is ready to display.
+pub fn top_title_line_text<'a>(
+    title: impl Into<Cow<'a, str>>,
+    title_style: impl Into<Style>,
+) -> Line<'a> {
     Line::from(vec![
         Span::raw(TOP_TITLE_LEFT),
-        Span::styled(rust_i18n::t!(title), title_style),
+        Span::styled(title, title_style),
         Span::raw(TOP_TITLE_RIGHT),
     ])
 }

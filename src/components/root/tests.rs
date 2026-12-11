@@ -408,29 +408,51 @@ fn filter_focus_exclusively_handles_keys_until_enter_or_escape() {
     }
 }
 
+struct FooterObserver(Arc<Mutex<Vec<Shortcut>>>);
+
+impl ComponentIdentity for FooterObserver {
+    fn id(&self) -> ComponentId {
+        ComponentId::Footer
+    }
+}
+
+impl Component for FooterObserver {
+    fn update(&mut self, action: Action) -> Result<Option<Action>> {
+        if let Action::Shortcuts(shortcuts) = action {
+            *self.0.lock().unwrap() = shortcuts;
+        }
+        Ok(None)
+    }
+
+    fn draw(&mut self, _frame: &mut Frame, _area: Rect) -> Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn refresh_shortcuts_uses_the_current_layer() {
+    let (mut root, mut rx) = test_root();
+    let received = Arc::new(Mutex::new(Vec::new()));
+    root.components.insert(ComponentId::Footer, Box::new(FooterObserver(Arc::clone(&received))));
+    dispatch(&mut root, &mut rx, Action::TabSwitch(ComponentId::Logs));
+    let page_shortcuts = received.lock().unwrap().clone();
+
+    dispatch(&mut root, &mut rx, Action::Help);
+    let popup_shortcuts = received.lock().unwrap().clone();
+    assert_ne!(popup_shortcuts, page_shortcuts);
+
+    dispatch(&mut root, &mut rx, Action::Shortcuts(page_shortcuts.clone()));
+    dispatch(&mut root, &mut rx, Action::RefreshShortcuts);
+    assert_eq!(*received.lock().unwrap(), popup_shortcuts);
+
+    dispatch(&mut root, &mut rx, PopupId::Help.close_action());
+    dispatch(&mut root, &mut rx, Action::Shortcuts(popup_shortcuts));
+    dispatch(&mut root, &mut rx, Action::RefreshShortcuts);
+    assert_eq!(*received.lock().unwrap(), page_shortcuts);
+}
+
 #[test]
 fn filter_focus_preserves_page_shortcuts() {
-    struct FooterObserver(Arc<Mutex<Vec<Shortcut>>>);
-
-    impl ComponentIdentity for FooterObserver {
-        fn id(&self) -> ComponentId {
-            ComponentId::Footer
-        }
-    }
-
-    impl Component for FooterObserver {
-        fn update(&mut self, action: Action) -> Result<Option<Action>> {
-            if let Action::Shortcuts(shortcuts) = action {
-                *self.0.lock().unwrap() = shortcuts;
-            }
-            Ok(None)
-        }
-
-        fn draw(&mut self, _frame: &mut Frame, _area: Rect) -> Result<()> {
-            Ok(())
-        }
-    }
-
     for exit in [KeyCode::Enter, KeyCode::Esc] {
         let (mut root, mut rx) = test_root();
         let received = Arc::new(Mutex::new(Vec::new()));

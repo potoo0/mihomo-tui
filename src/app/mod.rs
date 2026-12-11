@@ -27,7 +27,6 @@ use runtime_config_saver::RuntimeConfigSaver;
 const MAX_ACTIONS_PER_BATCH: usize = 1024;
 
 pub struct App {
-    config: Arc<Config>,
     token: CancellationToken,
     root: RootComponent,
 
@@ -56,7 +55,6 @@ impl App {
         let runtime_config_saver =
             RuntimeConfigSaver::new(config.runtime_config, runtime_path, stores, action_tx.clone());
         Ok(Self {
-            config,
             token: CancellationToken::new(),
             root: RootComponent::new(&ctx, startup_tab),
 
@@ -74,8 +72,6 @@ impl App {
         // initialize root component
         self.root.start()?;
 
-        // send initial tab
-        self.action_tx.send(Action::TabSwitch(self.config.startup_tab()))?;
         loop {
             let deadline = self.render_scheduler.deadline();
             let first_action = tokio::select! {
@@ -116,7 +112,10 @@ impl App {
     }
 
     fn handle_event(&mut self, event: Event) -> Result<Option<Action>> {
-        trace!("handle_event: {event:?}");
+        match &event {
+            Event::Key(_) | Event::Paste(_) => trace!("Handling terminal input"),
+            _ => trace!("handle_event: {event:?}"),
+        }
         let action = match event {
             Event::Quit => Some(Action::Quit),
             Event::Tick => Some(Action::Tick),
@@ -136,8 +135,8 @@ impl App {
             Action::Resize(w, h) => self.handle_resize(tui, *w, *h)?,
             // Repaint page transitions to remove terminal artifacts outside the diff buffer.
             Action::TabSwitch(_) => tui.clear_screen()?,
-            Action::SpawnExternalEditor(editor, filepath) => {
-                self.handle_spawn_external_editor(tui, editor, filepath)?
+            Action::SpawnExternalEditor { editor, args, filepath } => {
+                self.handle_spawn_external_editor(tui, editor, args, filepath)?
             }
             Action::LanguageChanged(language) => {
                 crate::i18n::set_language(*language);
