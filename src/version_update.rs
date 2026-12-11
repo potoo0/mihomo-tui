@@ -190,13 +190,19 @@ pub enum RestartOutcome {
 }
 
 pub fn restart_app(exe_path: &Path) -> Result<RestartOutcome> {
+    let args = std::env::args_os().skip(1).filter(|arg| arg != "--update");
+    restart_app_with_args(exe_path, args)
+}
+
+pub fn restart_app_with_args(
+    exe_path: &Path,
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Result<RestartOutcome> {
     #[cfg(unix)]
     {
-        use std::env;
         use std::os::unix::process::CommandExt;
         use std::process::Command;
 
-        let args = env::args_os().skip(1).filter(|arg| arg != "--update");
         let err = Command::new(exe_path).args(args).exec();
         return Err(anyhow!("failed to exec {}: {err}", exe_path.display()));
     }
@@ -205,7 +211,7 @@ pub fn restart_app(exe_path: &Path) -> Result<RestartOutcome> {
     {
         // Do not auto-restart on Windows: spawning a new TUI process in the same console can
         // leave the child rendering but unable to receive keyboard input. Ask the user to restart.
-        let _ = exe_path;
+        let _ = (exe_path, args);
         return Ok(RestartOutcome::Unsupported);
     }
 

@@ -3,7 +3,8 @@ use tracing::error;
 
 pub fn init() -> Result<()> {
     std::panic::set_hook(Box::new(move |panic_info| {
-        if let Ok(mut t) = crate::ui::terminal::Tui::new()
+        if tokio::runtime::Handle::try_current().is_ok()
+            && let Ok(mut t) = crate::ui::terminal::Tui::new()
             && let Err(r) = t.exit()
         {
             error!("Unable to exit Terminal: {:?}", r);
