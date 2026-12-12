@@ -5,8 +5,9 @@ use std::sync::{Arc, Mutex, RwLock};
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Margin, Rect};
+use ratatui::layout::Rect;
 use ratatui::prelude::{Color, Modifier, Style, Stylize};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Cell, Row, Table, TableState};
 use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
@@ -163,20 +164,10 @@ impl RuleProvidersComponent {
             || !self.pending_update.read().map(|m| m.is_empty()).unwrap_or(true)
     }
 
-    fn render_throbber(&mut self, frame: &mut Frame, area: Rect) {
-        if !self.is_busy() {
-            return;
-        }
-        let status =
-            if self.loading.load(Ordering::Relaxed) { Status::Loading } else { Status::Updating };
-        frame.render_stateful_widget(StatusWidget::new(status), area, &mut self.throbber);
-    }
-
     fn render_table(&mut self, frame: &mut Frame, area: Rect) {
         let records = self.store.with_view(|records| {
             let len = records.len();
-            // update scroller, viewport = area.height - 2 (border)
-            self.navigator.length(len, (area.height - 2) as usize);
+            self.navigator.length(len, area.height as usize);
             // NOTE: end_pos() depends on length()
             records
                 .get(self.navigator.scroller.pos()..self.navigator.scroller.end_pos())
@@ -188,11 +179,6 @@ impl RuleProvidersComponent {
         *self.table_state.selected_mut() =
             self.navigator.focused.map(|v| v.saturating_sub(self.navigator.scroller.pos()));
 
-        let block = super::sub_tab_block(
-            super::RuleSubTab::Providers,
-            self.navigator.focused,
-            self.navigator.scroller.content_length(),
-        );
         let header = RULE_PROVIDER_COLS
             .iter()
             .map(|def| def.col.title)
@@ -209,7 +195,6 @@ impl RuleProvidersComponent {
             })
             .collect();
         let table = Table::new(rows, RULE_PROVIDER_COLS.iter().map(|def| def.constraint))
-            .block(block)
             .header(header)
             .column_spacing(2)
             .row_highlight_style(selected_row_style);
@@ -227,6 +212,30 @@ impl Drop for RuleProvidersComponent {
 impl SubTabComponent for RuleProvidersComponent {
     fn shortcuts(&self) -> Vec<Shortcut> {
         vec![super::navigation_shortcut(), shortcut!("refresh", 0), shortcut!("update", 0)]
+    }
+
+    fn status_title(&self) -> Option<Line<'static>> {
+        let count = self.store.with_view(|records| records.len());
+        let focused = self.navigator.focused.map(|index| index + 1);
+        let mut line = Line::from(vec![
+            Span::raw("("),
+            Span::styled(focused.map_or("-".into(), |index| index.to_string()), Color::LightCyan),
+            Span::raw("/"),
+            Span::styled(count.to_string(), Color::Cyan),
+            Span::raw(")"),
+        ]);
+        let status = if self.loading.load(Ordering::Relaxed) {
+            Some(Status::Loading)
+        } else if !self.pending_update.read().map(|m| m.is_empty()).unwrap_or(true) {
+            Some(Status::Updating)
+        } else {
+            None
+        };
+        if let Some(status) = status {
+            line.spans.push(Span::raw(" "));
+            line.spans.extend(StatusWidget::new(status).line(&self.throbber).spans);
+        }
+        Some(line)
     }
 
     fn start(&mut self) -> Result<()> {
@@ -284,8 +293,7 @@ impl SubTabComponent for RuleProvidersComponent {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
         self.render_table(frame, area);
-        self.render_throbber(frame, area);
-        self.navigator.render(frame, area.inner(Margin::new(0, 1)));
+        self.navigator.render(frame, Rect::new(area.right(), area.y, 1, area.height));
 
         Ok(())
     }

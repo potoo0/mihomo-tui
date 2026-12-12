@@ -7,8 +7,9 @@ use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Margin, Rect};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Color;
+use ratatui::symbols::line::HORIZONTAL;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
 use throbber_widgets_tui::ThrobberState;
@@ -27,6 +28,7 @@ use crate::store::proxy::{Proxies, ProxyDetailSetting, ProxySetting, ProxyView};
 use crate::ui::render::RenderRequester;
 use crate::ui::scrollable_navigator::ScrollableNavigator;
 use crate::ui::shortcut::Shortcut;
+use crate::ui::status::{Status, StatusWidget};
 use crate::ui::symbols::key;
 
 const CARD_HEIGHT: u16 = 4;
@@ -191,12 +193,8 @@ impl ProxyGroupsComponent {
         frame.render_widget(para, area);
     }
 
-    fn render_proxies(&mut self, frame: &mut Frame, outer: Rect) {
+    fn render_proxies(&mut self, frame: &mut Frame, area: Rect) {
         let proxies_len = self.stores.proxies.read(|store| store.with_view(|view| view.len()));
-        let block = super::sub_tab_block(super::ProxySubTab::Groups, proxies_len);
-        let area = block.inner(outer);
-        frame.render_widget(block, outer);
-
         let col_chunks =
             Layout::horizontal((0..CARDS_PER_ROW).map(|_| Constraint::Fill(1))).split(area);
         self.navigator
@@ -234,6 +232,35 @@ impl SubTabComponent for ProxyGroupsComponent {
             shortcut!("refresh", 0),
             shortcut!("inspect", 0),
         ]
+    }
+
+    fn status_title(&self) -> Option<Line<'static>> {
+        let proxies_len = self.stores.proxies.read(|store| store.with_view(|view| view.len()));
+        let focused = self.navigator.focused.map(|index| index + 1);
+        let mut line = Line::from(vec![
+            Span::raw("("),
+            Span::styled(focused.map_or("-".into(), |index| index.to_string()), Color::LightCyan),
+            Span::raw("/"),
+            Span::styled(proxies_len.to_string(), Color::Cyan),
+            Span::raw(")"),
+        ]);
+        let mut status = Line::default();
+        if self.pending_test.load(Ordering::Relaxed) > 0 {
+            status
+                .spans
+                .extend(StatusWidget::new(Status::Testing).line(&self.pending_test_throbber).spans);
+        }
+        if self.loading.load(Ordering::Relaxed) {
+            if !status.spans.is_empty() {
+                status.spans.push(Span::raw(HORIZONTAL));
+            }
+            status.spans.extend(StatusWidget::new(Status::Loading).line(&self.throbber).spans);
+        }
+        if !status.spans.is_empty() {
+            line.spans.push(Span::raw(" "));
+            line.spans.extend(status.spans);
+        }
+        Some(line)
     }
 
     fn start(&mut self) -> Result<()> {
@@ -299,13 +326,7 @@ impl SubTabComponent for ProxyGroupsComponent {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
         self.render_proxies(frame, area);
-        super::render_status(
-            frame,
-            area,
-            self.loading.load(Ordering::Relaxed).then_some(&self.throbber),
-            (self.pending_test.load(Ordering::Relaxed) > 0).then_some(&self.pending_test_throbber),
-        );
-        self.navigator.render(frame, area.inner(Margin::new(0, 1)));
+        self.navigator.render(frame, Rect::new(area.right(), area.y, 1, area.height));
 
         Ok(())
     }

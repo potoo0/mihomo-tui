@@ -3,13 +3,10 @@ mod providers;
 mod settings;
 
 use anyhow::Result;
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
+use crossterm::event::{KeyEvent, MouseEvent};
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType};
-use strum::{EnumIter, IntoEnumIterator};
+use strum::VariantArray;
 use throbber_widgets_tui::ThrobberState;
 
 use self::groups::ProxyGroupsComponent;
@@ -18,88 +15,53 @@ pub(super) use self::providers::ProxyProviderDetailComponent;
 use self::providers::ProxyProvidersComponent;
 pub(super) use self::settings::ProxySettingComponent;
 use crate::app::action::Action;
-use crate::components::sub_tab::active_sub_tab;
+use crate::components::sub_tab::{SubTab, SubTabHost};
 use crate::components::{
     Component, ComponentContext, ComponentId, ComponentIdentity, SubTabComponent,
 };
-use crate::store::hub::{StoreLifecycle, StoreRef};
-use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT};
+use crate::store::hub::StoreLifecycle;
 use crate::ui::shortcut::{Fragment, Shortcut};
 use crate::ui::status::{Status, StatusLine};
-use crate::ui::symbols::{arrow, key};
+use crate::ui::symbols::arrow;
 
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, EnumIter)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, VariantArray)]
 enum ProxySubTab {
     #[default]
     Groups,
     Providers,
 }
 
-impl ProxySubTab {
+// Retain only the selected subtab when the page is recycled.
+impl StoreLifecycle for ProxySubTab {}
+
+impl SubTab for ProxySubTab {
+    fn index(self) -> usize {
+        self as usize
+    }
+
     fn title_key(self) -> &'static str {
         match self {
             Self::Groups => "tabs.proxies",
             Self::Providers => "tabs.proxy_providers",
         }
     }
+
+    fn create(self, ctx: &ComponentContext) -> Result<Box<dyn SubTabComponent>> {
+        let component: Box<dyn SubTabComponent> = match self {
+            Self::Groups => Box::new(ProxyGroupsComponent::new(ctx)?),
+            Self::Providers => Box::new(ProxyProvidersComponent::new(ctx)?),
+        };
+        Ok(component)
+    }
 }
 
-// Retain only the selected subtab when the page is recycled.
-impl StoreLifecycle for ProxySubTab {}
-
 pub struct ProxiesComponent {
-    ctx: ComponentContext,
-    sub_tab: StoreRef<ProxySubTab>,
-    groups: Option<ProxyGroupsComponent>,
-    providers: Option<ProxyProvidersComponent>,
+    host: SubTabHost<ProxySubTab>,
 }
 
 impl ProxiesComponent {
     pub fn new(ctx: &ComponentContext) -> Result<Self> {
-        let sub_tab = ctx.stores.get_or_register(|| Ok(ProxySubTab::default()))?;
-        Ok(Self { ctx: ctx.clone(), sub_tab, groups: None, providers: None })
-    }
-
-    fn selected(&self) -> ProxySubTab {
-        self.sub_tab.snapshot()
-    }
-
-    fn ensure_sub_tab(&mut self, sub_tab: ProxySubTab) -> Result<()> {
-        match sub_tab {
-            ProxySubTab::Groups if self.groups.is_none() => {
-                let mut component = ProxyGroupsComponent::new(&self.ctx)?;
-                component.start()?;
-                self.groups = Some(component);
-            }
-            ProxySubTab::Providers if self.providers.is_none() => {
-                let mut component = ProxyProvidersComponent::new(&self.ctx)?;
-                component.start()?;
-                self.providers = Some(component);
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-
-    active_sub_tab! {
-        ProxySubTab::Groups => groups,
-        ProxySubTab::Providers => providers,
-    }
-
-    fn activate(&mut self, sub_tab: ProxySubTab) -> Result<Option<Action>> {
-        self.ensure_sub_tab(sub_tab)?;
-        self.sub_tab.update(|selected| *selected = sub_tab);
-        self.active_mut().activate()
-    }
-
-    fn switch_sub_tab(&mut self) -> Result<Option<Action>> {
-        let next = match self.selected() {
-            ProxySubTab::Groups => ProxySubTab::Providers,
-            ProxySubTab::Providers => ProxySubTab::Groups,
-        };
-        let action = self.activate(next)?;
-        self.ctx.actions.send(Action::Shortcuts(self.shortcuts()))?;
-        Ok(action)
+        Ok(Self { host: SubTabHost::new(ctx)? })
     }
 }
 
@@ -111,96 +73,36 @@ impl ComponentIdentity for ProxiesComponent {
 
 impl Component for ProxiesComponent {
     fn start(&mut self) -> Result<()> {
-        self.ensure_sub_tab(self.selected())
+        self.host.start()
     }
 
     fn shortcuts(&self) -> Vec<Shortcut> {
-        let mut shortcuts = vec![Shortcut::new(vec![
-            Fragment::key(key::SHIFT_TAB),
-            Fragment::label("shortcuts.tab").compact_sep("/"),
-            Fragment::key(key::TAB),
-        ])];
-        shortcuts.extend(self.active().shortcuts());
-        shortcuts
+        self.host.shortcuts()
     }
 
     fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {
-        match (key.code, key.modifiers) {
-            (KeyCode::Tab, KeyModifiers::NONE)
-            | (KeyCode::BackTab, KeyModifiers::SHIFT | KeyModifiers::NONE) => self.switch_sub_tab(),
-            _ => self.active_mut().handle_key_event(key),
-        }
+        self.host.handle_key_event(key)
     }
 
     fn handle_mouse_event(&mut self, mouse: MouseEvent) -> Result<Option<Action>> {
-        self.active_mut().handle_mouse_event(mouse)
+        self.host.handle_mouse_event(mouse)
     }
 
     fn update(&mut self, action: Action) -> Result<Option<Action>> {
         match action {
-            Action::TabSwitch(tab) if tab == self.id() => self.activate(self.selected()),
+            Action::TabSwitch(tab) if tab == self.id() => self.host.activate_selected(),
             Action::TabSwitch(_) => Ok(None),
-            Action::Tick
-            | Action::LanguageChanged(_)
-            | Action::ProxySettingChanged
-            | Action::Quit => {
-                if let Some(component) = &mut self.groups
-                    && let Some(next) = component.update(action.clone())?
-                {
-                    self.ctx.actions.send(next)?;
-                }
-                if let Some(component) = &mut self.providers
-                    && let Some(next) = component.update(action)?
-                {
-                    self.ctx.actions.send(next)?;
-                }
+            Action::ProxySettingChanged => {
+                self.host.broadcast(action)?;
                 Ok(None)
             }
-            _ => self.active_mut().update(action),
+            _ => self.host.update(action),
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
-        self.active_mut().draw(frame, area)
+        self.host.draw(frame, area)
     }
-}
-
-fn sub_tab_block(active: ProxySubTab, count: usize) -> Block<'static> {
-    let mut spans = Vec::with_capacity(8);
-    spans.push(Span::raw(TOP_TITLE_LEFT));
-    for (index, tab) in ProxySubTab::iter().enumerate() {
-        if index > 0 {
-            spans.push(Span::styled(" │ ", Color::DarkGray));
-        }
-        let style = if tab == active {
-            Style::default().fg(Color::Cyan)
-        } else {
-            Style::default().fg(Color::Reset)
-        };
-        spans.push(Span::styled(rust_i18n::t!(tab.title_key()).into_owned(), style));
-        if tab == active {
-            spans.extend([
-                Span::raw(" ("),
-                Span::styled(count.to_string(), Color::LightCyan),
-                Span::raw(")"),
-            ]);
-        }
-    }
-    spans.push(Span::raw(TOP_TITLE_RIGHT));
-    Block::bordered().border_type(BorderType::Rounded).title(Line::from(spans))
-}
-
-fn render_status(
-    frame: &mut Frame,
-    area: Rect,
-    loading: Option<&ThrobberState>,
-    testing: Option<&ThrobberState>,
-) {
-    let statuses = [
-        testing.map(|state| (Status::Testing, Some(state))),
-        loading.map(|state| (Status::Loading, Some(state))),
-    ];
-    frame.render_widget(StatusLine::from(statuses), area);
 }
 
 fn navigation_shortcut() -> Shortcut {
@@ -223,8 +125,22 @@ fn navigation_shortcut() -> Shortcut {
     ])
 }
 
+fn render_status(
+    frame: &mut Frame,
+    area: Rect,
+    loading: Option<&ThrobberState>,
+    testing: Option<&ThrobberState>,
+) {
+    let statuses = [
+        testing.map(|state| (Status::Testing, Some(state))),
+        loading.map(|state| (Status::Loading, Some(state))),
+    ];
+    frame.render_widget(StatusLine::from(statuses), area);
+}
+
 #[cfg(test)]
 mod tests {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
@@ -240,15 +156,23 @@ mod tests {
         page.start().unwrap();
         assert!(ctx.stores.get::<Proxies>().is_ok());
         assert!(ctx.stores.get::<ProxyProviders>().is_err());
-        let groups = std::ptr::from_ref(page.groups.as_ref().unwrap());
+        let groups = page
+            .host
+            .get(ProxySubTab::Groups)
+            .map(|component| component as *const dyn SubTabComponent as *const u8);
 
         page.handle_key_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)).unwrap();
-        assert_eq!(page.selected(), ProxySubTab::Providers);
+        assert_eq!(page.host.selected(), ProxySubTab::Providers);
         assert!(ctx.stores.get::<ProxyProviders>().is_ok());
         page.update(Action::TabSwitch(ComponentId::Proxies)).unwrap();
-        assert_eq!(page.selected(), ProxySubTab::Providers);
+        assert_eq!(page.host.selected(), ProxySubTab::Providers);
         page.handle_key_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)).unwrap();
-        assert_eq!(groups, std::ptr::from_ref(page.groups.as_ref().unwrap()));
+        assert_eq!(
+            groups,
+            page.host
+                .get(ProxySubTab::Groups)
+                .map(|component| component as *const dyn SubTabComponent as *const u8)
+        );
         page.handle_key_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)).unwrap();
         drop(page);
         ctx.stores.release_unused(|_| false);
@@ -256,9 +180,9 @@ mod tests {
         assert!(ctx.stores.get::<ProxyProviders>().is_err());
 
         let mut page = ProxiesComponent::new(&ctx).unwrap();
-        assert_eq!(page.selected(), ProxySubTab::Providers);
+        assert_eq!(page.host.selected(), ProxySubTab::Providers);
         page.start().unwrap();
-        assert!(page.groups.is_none());
-        assert!(page.providers.is_some());
+        assert!(page.host.get(ProxySubTab::Groups).is_none());
+        assert!(page.host.get(ProxySubTab::Providers).is_some());
     }
 }

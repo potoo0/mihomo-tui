@@ -5,9 +5,10 @@ use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use indexmap::IndexMap;
 use ratatui::Frame;
-use ratatui::layout::{Margin, Rect};
+use ratatui::layout::Rect;
 use ratatui::prelude::{Color, Modifier, Style};
 use ratatui::style::Stylize;
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Cell, Row, Table, TableState};
 use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc::UnboundedSender;
@@ -191,19 +192,10 @@ impl RuleListComponent {
         Ok(())
     }
 
-    fn render_throbber(&mut self, frame: &mut Frame, area: Rect) {
-        if !self.loading.load(Ordering::Relaxed) {
-            return;
-        }
-
-        frame.render_stateful_widget(StatusWidget::new(Status::Loading), area, &mut self.throbber);
-    }
-
     fn render_rules(&mut self, frame: &mut Frame, area: Rect) {
         let records = self.store.with_view(|records| {
             let len = records.len();
-            // update scroller, viewport = area.height - 2 (border)
-            self.navigator.length(len, (area.height - 2) as usize);
+            self.navigator.length(len, area.height as usize);
             // NOTE: end_pos() depends on length()
             records
                 .get(self.navigator.scroller.pos()..self.navigator.scroller.end_pos())
@@ -215,11 +207,6 @@ impl RuleListComponent {
         *self.table_state.selected_mut() =
             self.navigator.focused.map(|v| v.saturating_sub(self.navigator.scroller.pos()));
 
-        let block = super::sub_tab_block(
-            super::RuleSubTab::List,
-            self.navigator.focused,
-            self.navigator.scroller.content_length(),
-        );
         let header = RULE_COLS
             .iter()
             .map(|def| def.col.title)
@@ -234,7 +221,6 @@ impl RuleListComponent {
             .map(|item| Row::new(RULE_COLS.iter().map(|def| (def.col.accessor)(item))).height(1u16))
             .collect();
         let table = Table::new(rows, RULE_COLS.iter().map(|def| def.constraint))
-            .block(block)
             .header(header)
             .column_spacing(2)
             .row_highlight_style(selected_row_style);
@@ -257,6 +243,23 @@ impl SubTabComponent for RuleListComponent {
             shortcut!("toggle", 0),
             shortcut!("submit", 0),
         ]
+    }
+
+    fn status_title(&self) -> Option<Line<'static>> {
+        let count = self.store.with_view(|records| records.len());
+        let focused = self.navigator.focused.map(|index| index + 1);
+        let mut line = Line::from(vec![
+            Span::raw("("),
+            Span::styled(focused.map_or("-".into(), |index| index.to_string()), Color::LightCyan),
+            Span::raw("/"),
+            Span::styled(count.to_string(), Color::Cyan),
+            Span::raw(")"),
+        ]);
+        if self.loading.load(Ordering::Relaxed) {
+            line.spans.push(Span::raw(" "));
+            line.spans.extend(StatusWidget::new(Status::Loading).line(&self.throbber).spans);
+        }
+        Some(line)
     }
 
     fn start(&mut self) -> Result<()> {
@@ -315,8 +318,7 @@ impl SubTabComponent for RuleListComponent {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> Result<()> {
         self.render_rules(frame, area);
-        self.render_throbber(frame, area);
-        self.navigator.render(frame, area.inner(Margin::new(0, 1)));
+        self.navigator.render(frame, Rect::new(area.right(), area.y, 1, area.height));
 
         Ok(())
     }
