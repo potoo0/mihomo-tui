@@ -36,6 +36,7 @@ titles.updates: 更新
 titles.profile_add: 添加配置方案
 titles.profile_edit: 编辑配置方案
 titles.profile_delete: 删除配置方案
+titles.profile_overrides: '%{name} · 覆写绑定'
 titles.override_create: 新建覆写
 titles.override_edit: '编辑覆写：%{name}'
 titles.override_delete: 删除覆写
@@ -217,6 +218,7 @@ profile.source.local_file: 本地文件
 profile.delete_scope: 源文件和共享覆写会保留。
 profile.busy: 配置方案正在更新
 profile.wait_for_update: 请等待更新完成后再编辑或删除此方案。
+profile.overrides.preview: YAML 预览
 profile.snapshot.saved: 已保存
 profile.snapshot.missing: 未保存
 profile.update.success: 已更新
@@ -410,3 +412,6 @@ shortcuts.width_short: 宽
 shortcuts.yank: 粘贴
 shortcuts.yes: 确定
 shortcuts.tab: tab
+shortcuts.toggle_binding: 绑定/解绑
+shortcuts.reorder: 排序
+shortcuts.overrides: 覆写

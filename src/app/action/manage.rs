@@ -55,6 +55,7 @@ pub enum ManageAction {
     #[cfg(target_os = "linux")]
     ApplyProtectedProfile(crate::mihomo::ProtectedProfileApply),
     ProfileFormRequest(Option<Arc<ProfileEntry>>),
+    ProfileOverridesRequest(Arc<ProfileEntry>),
     ProfileSaved(String),
     OverrideFormRequest(Option<String>),
     OverrideSaved(String),

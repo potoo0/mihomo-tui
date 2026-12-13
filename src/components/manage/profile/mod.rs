@@ -1,5 +1,6 @@
 mod form;
 mod operations;
+mod overrides;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -24,6 +25,7 @@ use tokio::sync::oneshot;
 
 pub use self::form::ProfileFormComponent;
 use self::operations::Operation;
+pub use self::overrides::ProfileOverridesComponent;
 use super::delete::DeleteFlow;
 use super::{ManageSubTab, Selection, WARNING_PREFIX, draw_scan_warning, field_label, path_line};
 use crate::app::action::{Action, ManageAction};

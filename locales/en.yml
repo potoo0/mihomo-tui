@@ -36,6 +36,7 @@ titles.updates: updates
 titles.profile_add: Add Profile
 titles.profile_edit: Edit Profile
 titles.profile_delete: Delete Profile
+titles.profile_overrides: '%{name} · Override bindings'
 titles.override_create: New Override
 titles.override_edit: 'Edit Override: %{name}'
 titles.override_delete: Delete Override
@@ -217,6 +218,7 @@ profile.source.local_file: Local file
 profile.delete_scope: The source file and shared overrides are kept.
 profile.busy: Profile is updating
 profile.wait_for_update: Wait for the source update to finish before editing or deleting this profile.
+profile.overrides.preview: YAML preview
 profile.snapshot.saved: Saved
 profile.snapshot.missing: Not saved
 profile.update.success: Updated
@@ -410,3 +412,6 @@ shortcuts.width_short: w
 shortcuts.yank: yank
 shortcuts.yes: 'yes'
 shortcuts.tab: tab
+shortcuts.toggle_binding: bind/unbind
+shortcuts.reorder: reorder
+shortcuts.overrides: overrides

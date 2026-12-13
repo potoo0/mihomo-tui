@@ -19,6 +19,7 @@ use crate::ui::shortcut::Shortcut;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter)]
 pub(super) enum Operation {
     Update,
+    Overrides,
     Add,
     Edit,
     Delete,
@@ -28,6 +29,7 @@ impl Operation {
     pub fn for_key(key: KeyEvent) -> Option<Self> {
         let operation = match key.code {
             KeyCode::Char('u') => Self::Update,
+            KeyCode::Char('o') => Self::Overrides,
             KeyCode::Char('a') => Self::Add,
             KeyCode::Char('e') => Self::Edit,
             KeyCode::Char('d') => Self::Delete,
@@ -39,6 +41,7 @@ impl Operation {
     pub fn shortcut(self) -> Shortcut {
         match self {
             Self::Update => shortcut!("update", 0),
+            Self::Overrides => shortcut!("overrides", 0),
             Self::Add => shortcut!("add", 0),
             Self::Edit => shortcut!("edit", 0),
             Self::Delete => shortcut!("delete", 0),
@@ -61,6 +64,10 @@ impl ProfileComponent {
             }
             Operation::Edit => self.request_edit(),
             Operation::Delete => self.request_delete(),
+            Operation::Overrides => {
+                let profile = Arc::new(self.selected_profile()?.clone());
+                Some(ManageAction::ProfileOverridesRequest(profile).into())
+            }
         }
     }
 
