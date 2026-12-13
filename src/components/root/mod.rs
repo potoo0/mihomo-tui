@@ -28,7 +28,7 @@ use crate::components::header::HeaderComponent;
 use crate::components::help::HelpComponent;
 use crate::components::language::LanguageComponent;
 use crate::components::logs::LogsComponent;
-use crate::components::manage::ManageComponent;
+use crate::components::manage::{ManageComponent, ManagePopupId};
 use crate::components::msg_box::MsgBoxComponent;
 use crate::components::overview::OverviewComponent;
 use crate::components::proxies::{
@@ -136,6 +136,7 @@ impl RootComponent {
             PopupId::ProxyProviderDetail => Box::new(ProxyProviderDetailComponent::new(ctx)?),
             PopupId::DnsQuery => Box::new(DnsQueryComponent::new(ctx)),
             PopupId::MsgBox => Box::new(MsgBoxComponent::default()),
+            PopupId::Manage(id) => id.create(ctx),
         })
     }
 
@@ -404,6 +405,9 @@ impl Component for RootComponent {
                 self.open_popup(PopupId::ConnectionBatchTerminate)?
             }
             Action::DnsQuery => self.open_popup(PopupId::DnsQuery)?,
+            Action::Manage(ref action) if let Some(id) = ManagePopupId::from_action(action) => {
+                self.open_popup(PopupId::Manage(id))?;
+            }
             Action::Focus(target) => {
                 // Queued focus requests must respect the current popup stack.
                 let allowed = match target {

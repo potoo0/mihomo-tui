@@ -3,6 +3,7 @@ use std::str::FromStr;
 use strum::IntoStaticStr;
 
 use crate::app::action::Action;
+use crate::components::manage::ManagePopupId;
 
 /// Header tabs in display order; index is used for tab navigation and shortcuts
 pub const TABS: &[ComponentId] = &[
@@ -89,6 +90,8 @@ pub enum PopupId {
     ProxyProviderDetail,
     DnsQuery,
     MsgBox,
+    #[strum(transparent)]
+    Manage(ManagePopupId),
 }
 
 impl PopupId {

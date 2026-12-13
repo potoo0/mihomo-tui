@@ -6,6 +6,7 @@ tabs.language: 语言
 tabs.logs: 日志
 tabs.manage: 管理
 tabs.overview: 概览
+tabs.profiles: 配置方案
 tabs.proxies: 代理
 tabs.proxy_providers: 订阅
 tabs.rule_providers: 规则集合
@@ -32,6 +33,9 @@ titles.inspect: 检查
 titles.proxy_settings: 代理设置
 titles.terminate: 终止连接
 titles.updates: 更新
+titles.profile_add: 添加配置方案
+titles.profile_edit: 编辑配置方案
+titles.profile_delete: 删除配置方案
 
 overview.connections: 连接数
 overview.memory: 内存
@@ -77,9 +81,9 @@ status.paused: 暂停
 status.querying: 查询中
 status.refreshing: 刷新中
 status.restarting: 重启中
+status.saving: 保存中
 status.starting: 启动中
 status.stopping: 停止中
-status.saving: 保存中
 status.testing: 测试中
 status.unknown: 未知
 status.updating: 更新中
@@ -87,13 +91,21 @@ status.updating: 更新中
 ui.expected_size: 需要尺寸：
 ui.terminal_too_small: 终端尺寸过小：
 ui.empty: 暂无内容
+ui.name: 名称
+ui.path: 路径
+ui.none: 无
 ui.configuration: 配置文件
+ui.overrides: 覆写
 ui.tui_config: TUI 配置文件
 common.no: 否
 common.yes: 是
 
 ui.no: 否
 ui.yes: 是
+ui.confirm_delete: '确定删除 `%{name}`？'
+ui.name_required: 请输入名称
+ui.scan_warning: '无法读取 %{count} 个%{item} · %{error}'
+ui.scan_failed: '无法读取%{item} · %{error}'
 
 language.preference_saved: 语言偏好会自动保存。
 language.preference_session_only: 语言偏好仅当前会话生效。
@@ -194,8 +206,20 @@ service.unit_data: 服务数据目录
 service.unit_config: 服务配置文件
 service.paths_unknown: 无法从服务单元确定 Mihomo 的路径。
 
+profile.field.source: 来源
+profile.field.source_type: 来源类型
+profile.field.snapshot: 源快照
 profile.source.subscription_url: 订阅 URL
 profile.source.local_file: 本地文件
+profile.delete_scope: 源文件和共享覆写会保留。
+profile.busy: 配置方案正在更新
+profile.wait_for_update: 请等待更新完成后再编辑或删除此方案。
+profile.snapshot.saved: 已保存
+profile.snapshot.missing: 未保存
+profile.update.success: 已更新
+profile.update.failed: 更新失败
+profile.source_required: 请输入订阅 URL 或文件路径
+profile.source_hint: 按回车继续
 
 overrides.invalid_mixed_port: 请输入 1–65535 的整数
 
@@ -209,6 +233,9 @@ actions.update_app: 升级 TUI
 actions.update_mihomo_core: 升级 Mihomo 内核
 actions.update_proxy_provider: 更新订阅
 actions.update_selected_proxy: 切换代理
+actions.read_profile_source: 读取方案来源
+actions.save_profile: 保存配置方案
+actions.view_preview: 打开预览
 
 help.common.cancel_back_or_live: 取消 / 返回 / 切换实时模式
 help.common.clear_idle_tabs: 清理闲置页签
@@ -308,6 +335,7 @@ help.section.rules: '# 规则'
 help.version: 版本
 
 shortcuts.all: 全选
+shortcuts.add: 添加
 shortcuts.apply: 应用
 shortcuts.back: 返回
 shortcuts.cancel: 取消
@@ -331,13 +359,16 @@ shortcuts.layer: 层级
 shortcuts.live: 实时
 shortcuts.move: 移动
 shortcuts.nav: 移动
+shortcuts.next: 下一步
 shortcuts.no: 取消
 shortcuts.pane: 面板
 shortcuts.query: 查询
 shortcuts.quit: 退出
 shortcuts.refresh: 刷新
+shortcuts.rename: 重命名
 shortcuts.reset: 重置
 shortcuts.revert: 恢复
+shortcuts.save: 保存
 shortcuts.select: 选择
 shortcuts.setting: 设置
 shortcuts.sort: 排序
@@ -352,6 +383,7 @@ shortcuts.toggle: 切换
 shortcuts.type: 类型
 shortcuts.update: 更新
 shortcuts.upgrade: 升级
+shortcuts.view: 查看
 shortcuts.width: 宽度
 shortcuts.width_short: 宽
 shortcuts.yank: 粘贴

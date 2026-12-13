@@ -6,6 +6,7 @@ use tokio::sync::mpsc;
 
 use super::Action;
 use crate::mihomo::{BackendError, BinaryIdentity, CoreAction, CoreManager, CoreSnapshot};
+use crate::store::manage::profile::ProfileEntry;
 
 pub type OperationResult = Result<Option<CoreSnapshot>, BackendError>;
 
@@ -53,6 +54,8 @@ pub enum ManageAction {
     RunService(CoreOperation),
     #[cfg(target_os = "linux")]
     ApplyProtectedProfile(crate::mihomo::ProtectedProfileApply),
+    ProfileFormRequest(Option<Arc<ProfileEntry>>),
+    ProfileSaved(String),
 }
 
 impl From<ManageAction> for Action {

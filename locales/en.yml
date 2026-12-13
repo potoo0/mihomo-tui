@@ -6,6 +6,7 @@ tabs.language: Language
 tabs.logs: Logs
 tabs.manage: Manage
 tabs.overview: Overview
+tabs.profiles: Profiles
 tabs.proxies: Proxies
 tabs.proxy_providers: ProxyProviders
 tabs.rule_providers: RuleProviders
@@ -32,6 +33,9 @@ titles.inspect: inspect
 titles.proxy_settings: proxy settings
 titles.terminate: terminate
 titles.updates: updates
+titles.profile_add: Add Profile
+titles.profile_edit: Edit Profile
+titles.profile_delete: Delete Profile
 
 overview.connections: Conns
 overview.memory: Memory
@@ -77,9 +81,9 @@ status.paused: Paused
 status.querying: Querying
 status.refreshing: refreshing
 status.restarting: Restarting
+status.saving: Saving
 status.starting: Starting
 status.stopping: Stopping
-status.saving: Saving
 status.testing: Testing
 status.unknown: unknown
 status.updating: Updating
@@ -87,13 +91,21 @@ status.updating: Updating
 ui.expected_size: 'Expected:'
 ui.terminal_too_small: 'Terminal size too small:'
 ui.empty: Empty
+ui.name: Name
+ui.path: Path
+ui.none: None
 ui.configuration: Configuration
+ui.overrides: Overrides
 ui.tui_config: TUI configuration file
 common.no: 'no'
 common.yes: 'yes'
 
 ui.no: 'no'
 ui.yes: 'yes'
+ui.confirm_delete: 'Delete `%{name}`?'
+ui.name_required: Enter a name
+ui.scan_warning: 'Could not load %{item} (%{count}) · %{error}'
+ui.scan_failed: 'Could not load %{item} · %{error}'
 
 language.preference_saved: Preference is saved automatically.
 language.preference_session_only: Applies to this session only.
@@ -194,8 +206,20 @@ service.unit_data: Unit data dir
 service.unit_config: Unit config
 service.paths_unknown: Could not determine the Mihomo paths from the service unit.
 
+profile.field.source: Source
+profile.field.source_type: Source type
+profile.field.snapshot: Source snapshot
 profile.source.subscription_url: Subscription URL
 profile.source.local_file: Local file
+profile.delete_scope: The source file and shared overrides are kept.
+profile.busy: Profile is updating
+profile.wait_for_update: Wait for the source update to finish before editing or deleting this profile.
+profile.snapshot.saved: Saved
+profile.snapshot.missing: Not saved
+profile.update.success: Updated
+profile.update.failed: Update failed
+profile.source_required: Enter a subscription URL or file path
+profile.source_hint: Press Enter to continue
 
 overrides.invalid_mixed_port: Enter an integer from 1 to 65535
 
@@ -209,6 +233,9 @@ actions.update_app: Upgrade TUI
 actions.update_mihomo_core: Upgrade Mihomo core
 actions.update_proxy_provider: Update proxy provider
 actions.update_selected_proxy: Update selected proxy
+actions.read_profile_source: Read profile source
+actions.save_profile: Save profile
+actions.view_preview: Open preview
 
 help.common.cancel_back_or_live: cancel / back / live toggle
 help.common.clear_idle_tabs: clear idle tabs
@@ -308,6 +335,7 @@ help.section.rules: '# Rules (Rule)'
 help.version: Version
 
 shortcuts.all: all
+shortcuts.add: add
 shortcuts.apply: apply
 shortcuts.back: back
 shortcuts.cancel: cancel
@@ -331,13 +359,16 @@ shortcuts.layer: layer
 shortcuts.live: live
 shortcuts.move: move
 shortcuts.nav: nav
+shortcuts.next: next
 shortcuts.no: 'no'
 shortcuts.pane: pane
 shortcuts.query: query
 shortcuts.quit: quit
 shortcuts.refresh: refresh
+shortcuts.rename: rename
 shortcuts.reset: reset
 shortcuts.revert: revert
+shortcuts.save: save
 shortcuts.select: sel
 shortcuts.setting: setting
 shortcuts.sort: sort
@@ -352,6 +383,7 @@ shortcuts.toggle: toggle
 shortcuts.type: type
 shortcuts.update: update
 shortcuts.upgrade: upgrade
+shortcuts.view: view
 shortcuts.width: width
 shortcuts.width_short: w
 shortcuts.yank: yank
