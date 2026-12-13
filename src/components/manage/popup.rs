@@ -1,7 +1,7 @@
 use strum::IntoStaticStr;
 
 use super::overrides::OverrideFormComponent;
-use super::profile::{ProfileFormComponent, ProfileOverridesComponent};
+use super::profile::{ProfileFormComponent, ProfileOverridesComponent, ProfileViewComponent};
 use crate::app::action::ManageAction;
 use crate::components::{ComponentContext, PopupComponent};
 
@@ -12,6 +12,7 @@ pub enum ManagePopupId {
     #[cfg_attr(test, default)]
     ProfileForm,
     ProfileOverrides,
+    ProfileView,
     OverrideForm,
 }
 
@@ -20,6 +21,7 @@ impl ManagePopupId {
         match action {
             ManageAction::ProfileFormRequest(_) => Some(Self::ProfileForm),
             ManageAction::ProfileOverridesRequest(_) => Some(Self::ProfileOverrides),
+            ManageAction::ProfileViewRequest(_) => Some(Self::ProfileView),
             ManageAction::OverrideFormRequest(_) => Some(Self::OverrideForm),
             _ => None,
         }
@@ -29,6 +31,7 @@ impl ManagePopupId {
         match self {
             Self::ProfileForm => Box::new(ProfileFormComponent::new(ctx)),
             Self::ProfileOverrides => Box::new(ProfileOverridesComponent::new(ctx)),
+            Self::ProfileView => Box::new(ProfileViewComponent::new(ctx)),
             Self::OverrideForm => Box::new(OverrideFormComponent::new(ctx)),
         }
     }
@@ -57,6 +60,7 @@ mod tests {
         for (action, name) in [
             (ManageAction::ProfileFormRequest(None), "ProfileForm"),
             (ManageAction::ProfileOverridesRequest(profile.clone()), "ProfileOverrides"),
+            (ManageAction::ProfileViewRequest(profile), "ProfileView"),
             (ManageAction::OverrideFormRequest(None), "OverrideForm"),
         ] {
             let id = ManagePopupId::from_action(&action).unwrap();

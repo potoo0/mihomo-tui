@@ -34,7 +34,7 @@ mod process;
 mod protected_profile;
 mod service;
 
-pub use apply::{ApplyProfile, ApplyStep};
+pub use apply::{ApplyEvent, ApplyProfile, ApplyStep};
 use direct::Direct;
 pub use direct::{DirectConfig, DirectPaths};
 pub use paths::{MihomoPaths, PathMatches};

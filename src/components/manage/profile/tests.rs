@@ -76,6 +76,31 @@ fn activation_tracks_the_profile_across_reordering_and_falls_back_to_its_positio
 }
 
 #[test]
+fn profile_view_and_enter_open_the_same_preview() -> Result<()> {
+    let mut profile = profiles_component(1)?;
+    let id = profile.selected_profile().unwrap().id.clone();
+
+    let action = profile.handle_key_event(KeyCode::Char('o').into())?;
+    assert!(
+        matches!(action, Some(Action::Manage(ManageAction::ProfileOverridesRequest(target))) if target.id == id)
+    );
+    let action = profile.handle_key_event(KeyCode::Char('v').into())?;
+    assert!(
+        matches!(action, Some(Action::Manage(ManageAction::ProfileViewRequest(target))) if target.id == id)
+    );
+
+    let action = profile.handle_key_event(KeyEvent::from(KeyCode::Enter))?;
+    let Some(Action::Manage(ManageAction::ProfileViewRequest(target))) = action else {
+        panic!("Enter must open the profile preview");
+    };
+    assert_eq!(target.id, id);
+    assert_eq!(target.metadata.name, "Profile 0");
+    assert!(matches!(target.metadata.source, ProfileSource::Url { .. }));
+    assert!(profile.handle_key_event(KeyEvent::from(KeyCode::Esc))?.is_none());
+    Ok(())
+}
+
+#[test]
 fn list_scrolls_pages_and_keeps_the_selection_visible() -> Result<()> {
     let mut component = profiles_component(30)?;
     render(&mut component)?;

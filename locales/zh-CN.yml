@@ -37,6 +37,7 @@ titles.profile_add: 添加配置方案
 titles.profile_edit: 编辑配置方案
 titles.profile_delete: 删除配置方案
 titles.profile_overrides: '%{name} · 覆写绑定'
+titles.profile_view: '%{name} · 配置预览'
 titles.override_create: 新建覆写
 titles.override_edit: '编辑覆写：%{name}'
 titles.override_delete: 删除覆写
@@ -218,6 +219,11 @@ profile.source.local_file: 本地文件
 profile.delete_scope: 源文件和共享覆写会保留。
 profile.busy: 配置方案正在更新
 profile.wait_for_update: 请等待更新完成后再编辑或删除此方案。
+profile.view.candidate_changed: 预览已更新 · 请再次按回车应用
+profile.view.applied: 已应用配置方案
+profile.view.step.validate: 校验
+profile.view.step.write: 写入
+profile.view.step.reload: 重载
 profile.overrides.preview: YAML 预览
 profile.snapshot.saved: 已保存
 profile.snapshot.missing: 未保存
@@ -259,6 +265,7 @@ actions.update_selected_proxy: 切换代理
 actions.read_profile_source: 读取方案来源
 actions.save_profile: 保存配置方案
 actions.view_preview: 打开预览
+actions.apply_profile: 应用配置方案
 
 help.common.cancel_back_or_live: 取消 / 返回 / 切换实时模式
 help.common.clear_idle_tabs: 清理闲置页签

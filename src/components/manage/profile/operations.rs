@@ -15,11 +15,14 @@ use crate::app::message::MsgBoxSize;
 use crate::components::manage::delete::{DeleteEvent, spawn_deletion};
 use crate::shortcut;
 use crate::ui::shortcut::Shortcut;
+use crate::ui::symbols::key;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter)]
 pub(super) enum Operation {
+    Apply,
     Update,
     Overrides,
+    View,
     Add,
     Edit,
     Delete,
@@ -30,6 +33,8 @@ impl Operation {
         let operation = match key.code {
             KeyCode::Char('u') => Self::Update,
             KeyCode::Char('o') => Self::Overrides,
+            KeyCode::Char('v') => Self::View,
+            KeyCode::Enter => Self::Apply,
             KeyCode::Char('a') => Self::Add,
             KeyCode::Char('e') => Self::Edit,
             KeyCode::Char('d') => Self::Delete,
@@ -42,6 +47,8 @@ impl Operation {
         match self {
             Self::Update => shortcut!("update", 0),
             Self::Overrides => shortcut!("overrides", 0),
+            Self::View => shortcut!("view", 0),
+            Self::Apply => Shortcut::key_label(key::ENTER, "shortcuts.apply"),
             Self::Add => shortcut!("add", 0),
             Self::Edit => shortcut!("edit", 0),
             Self::Delete => shortcut!("delete", 0),
@@ -67,6 +74,10 @@ impl ProfileComponent {
             Operation::Overrides => {
                 let profile = Arc::new(self.selected_profile()?.clone());
                 Some(ManageAction::ProfileOverridesRequest(profile).into())
+            }
+            Operation::View | Operation::Apply => {
+                let profile = Arc::new(self.selected_profile()?.clone());
+                Some(ManageAction::ProfileViewRequest(profile).into())
             }
         }
     }

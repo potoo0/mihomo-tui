@@ -15,7 +15,7 @@ pub struct MihomoPaths {
     pub core_path: PathBuf,
     /// The Mihomo data directory.
     pub data_dir: PathBuf,
-    /// The Mihomo configuration file.
+    /// The Mihomo configuration file, written by the Profiles tab's Apply action.
     pub config_path: PathBuf,
 }
 

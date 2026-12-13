@@ -4,6 +4,7 @@ mod overrides;
 mod render;
 #[cfg(test)]
 mod tests;
+mod view;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -26,6 +27,7 @@ use tokio::sync::oneshot;
 pub use self::form::ProfileFormComponent;
 use self::operations::Operation;
 pub use self::overrides::ProfileOverridesComponent;
+pub use self::view::ProfileViewComponent;
 use super::delete::DeleteFlow;
 use super::{ManageSubTab, Selection, WARNING_PREFIX, draw_scan_warning, field_label, path_line};
 use crate::app::action::{Action, ManageAction};
@@ -41,6 +43,7 @@ use crate::utils::editor::resolve_viewer;
 pub(super) struct ProfileComponent {
     // Configuration and shared handles.
     actions: UnboundedSender<Action>,
+    can_apply: bool,
     profile_storage: ProfileStorage,
 
     // The list, its selection, and the overrides bound to the selected Profile.
@@ -71,6 +74,7 @@ impl ProfileComponent {
     pub(super) fn new(ctx: &ComponentContext) -> Self {
         Self {
             actions: ctx.actions.clone(),
+            can_apply: ctx.config.manage.is_some(),
             profile_storage: ProfileStorage::for_current_user(),
 
             profiles: Vec::new(),
@@ -147,7 +151,11 @@ impl SubTabComponent for ProfileComponent {
             Fragment::key(arrow::DOWN),
         ])];
         if self.selected_profile().is_some() {
-            shortcuts.extend(Operation::iter().map(Operation::shortcut));
+            shortcuts.extend(
+                Operation::iter()
+                    .filter(|operation| *operation != Operation::Apply || self.can_apply)
+                    .map(Operation::shortcut),
+            );
         } else {
             shortcuts.push(Operation::Add.shortcut());
         }

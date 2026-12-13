@@ -37,6 +37,7 @@ titles.profile_add: Add Profile
 titles.profile_edit: Edit Profile
 titles.profile_delete: Delete Profile
 titles.profile_overrides: '%{name} · Override bindings'
+titles.profile_view: '%{name} · Configuration preview'
 titles.override_create: New Override
 titles.override_edit: 'Edit Override: %{name}'
 titles.override_delete: Delete Override
@@ -218,6 +219,11 @@ profile.source.local_file: Local file
 profile.delete_scope: The source file and shared overrides are kept.
 profile.busy: Profile is updating
 profile.wait_for_update: Wait for the source update to finish before editing or deleting this profile.
+profile.view.candidate_changed: Preview updated · Press Enter again to apply
+profile.view.applied: Profile applied
+profile.view.step.validate: Validate
+profile.view.step.write: Write
+profile.view.step.reload: Reload
 profile.overrides.preview: YAML preview
 profile.snapshot.saved: Saved
 profile.snapshot.missing: Not saved
@@ -259,6 +265,7 @@ actions.update_selected_proxy: Update selected proxy
 actions.read_profile_source: Read profile source
 actions.save_profile: Save profile
 actions.view_preview: Open preview
+actions.apply_profile: Apply profile
 
 help.common.cancel_back_or_live: cancel / back / live toggle
 help.common.clear_idle_tabs: clear idle tabs
