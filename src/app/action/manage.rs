@@ -56,6 +56,8 @@ pub enum ManageAction {
     ApplyProtectedProfile(crate::mihomo::ProtectedProfileApply),
     ProfileFormRequest(Option<Arc<ProfileEntry>>),
     ProfileSaved(String),
+    OverrideFormRequest(Option<String>),
+    OverrideSaved(String),
 }
 
 impl From<ManageAction> for Action {

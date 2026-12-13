@@ -1,5 +1,6 @@
 use strum::IntoStaticStr;
 
+use super::overrides::OverrideFormComponent;
 use super::profile::ProfileFormComponent;
 use crate::app::action::ManageAction;
 use crate::components::{ComponentContext, PopupComponent};
@@ -10,12 +11,14 @@ pub enum ManagePopupId {
     // PopupId::iter() needs a default value for its nested variant.
     #[cfg_attr(test, default)]
     ProfileForm,
+    OverrideForm,
 }
 
 impl ManagePopupId {
     pub fn from_action(action: &ManageAction) -> Option<Self> {
         match action {
             ManageAction::ProfileFormRequest(_) => Some(Self::ProfileForm),
+            ManageAction::OverrideFormRequest(_) => Some(Self::OverrideForm),
             _ => None,
         }
     }
@@ -23,6 +26,7 @@ impl ManagePopupId {
     pub fn create(self, ctx: &ComponentContext) -> Box<dyn PopupComponent> {
         match self {
             Self::ProfileForm => Box::new(ProfileFormComponent::new(ctx)),
+            Self::OverrideForm => Box::new(OverrideFormComponent::new(ctx)),
         }
     }
 }
@@ -35,7 +39,10 @@ mod tests {
 
     #[test]
     fn popup_requests_preserve_component_names() {
-        for (action, name) in [(ManageAction::ProfileFormRequest(None), "ProfileForm")] {
+        for (action, name) in [
+            (ManageAction::ProfileFormRequest(None), "ProfileForm"),
+            (ManageAction::OverrideFormRequest(None), "OverrideForm"),
+        ] {
             let id = ManagePopupId::from_action(&action).unwrap();
             assert_eq!(ComponentId::Popup(PopupId::Manage(id)).full_name(), name);
         }

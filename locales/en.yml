@@ -36,6 +36,9 @@ titles.updates: updates
 titles.profile_add: Add Profile
 titles.profile_edit: Edit Profile
 titles.profile_delete: Delete Profile
+titles.override_create: New Override
+titles.override_edit: 'Edit Override: %{name}'
+titles.override_delete: Delete Override
 
 overview.connections: Conns
 overview.memory: Memory
@@ -221,7 +224,25 @@ profile.update.failed: Update failed
 profile.source_required: Enter a subscription URL or file path
 profile.source_hint: Press Enter to continue
 
+overrides.in_use: Override in use
+overrides.operation_failed: Override operation failed
+overrides.edit_failed: Override edit failed
+overrides.editor.fields: Fields
+overrides.editor.groups: Groups
+overrides.editor.yaml: YAML
+overrides.editor.prepend: Prepend
+overrides.editor.append: Append
+overrides.editor.delete: Delete
+overrides.editor.entry_required: An override entry is required
+overrides.editor.rule_add_template: "# Enter one rule as a YAML string."
+overrides.editor.rule_delete_template: "# Enter the exact rule to delete as a YAML string."
+overrides.editor.proxy_add_template: "# Enter one proxy as a YAML object (mapping)."
+overrides.editor.proxy_delete_template: "# Enter the proxy name to delete as a YAML string."
+overrides.editor.group_add_template: "# Enter one proxy group as a YAML object (mapping)."
+overrides.editor.group_delete_template: "# Enter the proxy group name to delete as a YAML string."
+overrides.save_failed: Override save failed
 overrides.invalid_mixed_port: Enter an integer from 1 to 65535
+overrides.used_by: Used by profiles
 
 actions.load_proxy: Load proxy
 actions.save_runtime_config: Save runtime config

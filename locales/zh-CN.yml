@@ -36,6 +36,9 @@ titles.updates: 更新
 titles.profile_add: 添加配置方案
 titles.profile_edit: 编辑配置方案
 titles.profile_delete: 删除配置方案
+titles.override_create: 新建覆写
+titles.override_edit: '编辑覆写：%{name}'
+titles.override_delete: 删除覆写
 
 overview.connections: 连接数
 overview.memory: 内存
@@ -221,7 +224,25 @@ profile.update.failed: 更新失败
 profile.source_required: 请输入订阅 URL 或文件路径
 profile.source_hint: 按回车继续
 
+overrides.in_use: 覆写正在使用
+overrides.operation_failed: 覆写操作失败
+overrides.edit_failed: 覆写编辑失败
+overrides.editor.fields: 字段
+overrides.editor.groups: 代理组
+overrides.editor.yaml: YAML
+overrides.editor.prepend: 前置
+overrides.editor.append: 追加
+overrides.editor.delete: 删除
+overrides.editor.entry_required: 请填写一条覆写内容
+overrides.editor.rule_add_template: "# 以 YAML 字符串形式输入一条规则。"
+overrides.editor.rule_delete_template: "# 以 YAML 字符串形式输入要删除的完整规则。"
+overrides.editor.proxy_add_template: "# 以 YAML 对象（mapping）形式输入一个代理节点。"
+overrides.editor.proxy_delete_template: "# 以 YAML 字符串形式输入要删除的代理节点名称。"
+overrides.editor.group_add_template: "# 以 YAML 对象（mapping）形式输入一个代理组。"
+overrides.editor.group_delete_template: "# 以 YAML 字符串形式输入要删除的代理组名称。"
+overrides.save_failed: 覆写保存失败
 overrides.invalid_mixed_port: 请输入 1–65535 的整数
+overrides.used_by: 引用此覆写的方案
 
 actions.load_proxy: 加载代理
 actions.save_runtime_config: 保存运行时配置

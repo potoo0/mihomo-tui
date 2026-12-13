@@ -1,4 +1,5 @@
 mod delete;
+mod overrides;
 mod popup;
 mod profile;
 mod service;
@@ -17,6 +18,7 @@ use ratatui::widgets::{Paragraph, Wrap};
 use rust_i18n::t;
 use strum::VariantArray;
 
+use self::overrides::OverrideComponent;
 pub use self::popup::ManagePopupId;
 use self::profile::ProfileComponent;
 use self::service::ServiceComponent;
@@ -61,6 +63,7 @@ enum ManageSubTab {
     #[default]
     Service,
     Profile,
+    Overrides,
 }
 
 impl ManageSubTab {
@@ -90,6 +93,7 @@ impl SubTab for ManageSubTab {
         match self {
             Self::Service => "tabs.service",
             Self::Profile => "tabs.profiles",
+            Self::Overrides => "ui.overrides",
         }
     }
 
@@ -97,6 +101,7 @@ impl SubTab for ManageSubTab {
         let component: Box<dyn SubTabComponent> = match self {
             Self::Service => Box::new(ServiceComponent::new(ctx)),
             Self::Profile => Box::new(ProfileComponent::new(ctx)),
+            Self::Overrides => Box::new(OverrideComponent::new(ctx)),
         };
         Ok(component)
     }
