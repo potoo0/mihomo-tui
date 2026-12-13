@@ -5,13 +5,14 @@ use strum::IntoStaticStr;
 use crate::app::action::Action;
 
 /// Header tabs in display order; index is used for tab navigation and shortcuts
-pub const TABS: [ComponentId; 6] = [
+pub const TABS: &[ComponentId] = &[
     ComponentId::Overview,
     ComponentId::Connections,
     ComponentId::Proxies,
     ComponentId::Rules,
     ComponentId::Logs,
     ComponentId::Config,
+    ComponentId::Manage,
 ];
 
 #[derive(Default, PartialEq, Debug, IntoStaticStr, Clone, Eq, Hash, Copy)]
@@ -26,6 +27,7 @@ pub enum ComponentId {
     Logs,
     Rules,
     Config,
+    Manage,
     Filter,
     Popup(PopupId),
 }
@@ -57,6 +59,7 @@ impl ComponentId {
             ComponentId::Logs => Some("Log"),
             ComponentId::Rules => Some("Rule"),
             ComponentId::Config => Some("Cfg"),
+            ComponentId::Manage => Some("Mng"),
             _ => Some(self.full_name()),
         }
     }

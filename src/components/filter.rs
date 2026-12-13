@@ -15,7 +15,7 @@ use crate::components::{Component, ComponentContext, ComponentId, ComponentIdent
 use crate::i18n::column_title;
 use crate::shortcut;
 use crate::ui::input::input_request;
-use crate::ui::layout::{TOP_TITLE_LEFT, TOP_TITLE_RIGHT};
+use crate::ui::layout::{TITLE_DECORATION_WIDTH, TOP_TITLE_LEFT, TOP_TITLE_RIGHT};
 use crate::ui::shortcut::{Fragment, Shortcut, ShortcutMode, shortcuts_full_width};
 use crate::ui::symbols::key;
 
@@ -195,6 +195,5 @@ impl Component for FilterComponent {
 
 fn shortcuts_title_width(shortcuts: &[Shortcut]) -> usize {
     // The outer markers add one more pair to the separators between shortcuts.
-    let sep_width = Span::raw(TOP_TITLE_LEFT).width() + Span::raw(TOP_TITLE_RIGHT).width();
-    shortcuts_full_width(shortcuts, sep_width)
+    shortcuts_full_width(shortcuts, TITLE_DECORATION_WIDTH)
 }

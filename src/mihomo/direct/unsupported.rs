@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 
-use super::DirectConfig;
+use super::{DirectConfig, DirectPaths};
 use crate::mihomo::{
     ApplyProfile, BackendError, BinaryIdentity, CoreAction, CoreBackend, CoreSnapshot,
     DirectBackend, MihomoApiConfig, ProfileApplier,
@@ -9,6 +9,12 @@ use crate::mihomo::{
 const UNAVAILABLE: &str = "Direct Mihomo management is not implemented on this platform";
 
 pub struct Direct;
+
+impl DirectPaths {
+    pub fn for_current_user() -> Option<Self> {
+        None
+    }
+}
 
 impl DirectBackend for Direct {
     fn new(_: DirectConfig, _: MihomoApiConfig) -> Self {

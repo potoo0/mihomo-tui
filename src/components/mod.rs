@@ -9,6 +9,7 @@ mod help;
 mod id;
 mod language;
 mod logs;
+mod manage;
 mod msg_box;
 mod overview;
 mod proxies;

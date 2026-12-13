@@ -191,7 +191,7 @@ runtime-config: true
 # startup-tab:
 #   - initial tab on launch; matching is case-insensitive.
 #   - accepts full tab names and the short names used in compact headers.
-#   - full names: Overview, Connections, Proxies, Rules, Logs, Config
+#   - full names: Overview, Connections, Proxies, Rules, Logs, Config, Manage
 #   - default: Overview
 # connections.columns:
 #   - ordered list of Connections column titles, case-insensitive.

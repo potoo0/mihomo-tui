@@ -27,6 +27,12 @@ impl Default for DirectPaths {
     }
 }
 
+impl DirectPaths {
+    pub fn for_current_user() -> Option<Self> {
+        Some(Self::default())
+    }
+}
+
 impl State {
     pub fn open(paths: DirectPaths) -> Result<Self> {
         prepare_dir(&paths.runtime_dir)?;

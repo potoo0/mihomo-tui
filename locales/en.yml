@@ -4,14 +4,17 @@ tabs.config: Config
 tabs.connections: Connections
 tabs.language: Language
 tabs.logs: Logs
+tabs.manage: Manage
 tabs.overview: Overview
 tabs.proxies: Proxies
 tabs.proxy_providers: ProxyProviders
 tabs.rule_providers: RuleProviders
 tabs.rules: Rules
+tabs.service: Service
 tabs.short.config: Cfg
 tabs.short.connections: Conn
 tabs.short.logs: Log
+tabs.short.manage: Mng
 tabs.short.overview: View
 tabs.short.proxies: Pxy
 tabs.short.rules: Rule
@@ -23,6 +26,7 @@ titles.core_config: core config
 titles.detail: detail
 titles.dns_query: dns query
 titles.error: error
+titles.trust_mihomo: Trust Mihomo executable
 titles.help: help
 titles.inspect: inspect
 titles.proxy_settings: proxy settings
@@ -66,20 +70,30 @@ columns.updated_at: UpdatedAt
 columns.vehicle_type: VehicleType
 
 status.capture: Capture
+status.deleting: Deleting
 status.live: Live
 status.loading: Loading
 status.paused: Paused
 status.querying: Querying
-status.refreshing: refreshing...
+status.refreshing: refreshing
+status.restarting: Restarting
+status.starting: Starting
+status.stopping: Stopping
+status.saving: Saving
 status.testing: Testing
 status.unknown: unknown
 status.updating: Updating
 
+ui.expected_size: 'Expected:'
+ui.terminal_too_small: 'Terminal size too small:'
+ui.empty: Empty
+ui.configuration: Configuration
+ui.tui_config: TUI configuration file
 common.no: 'no'
 common.yes: 'yes'
 
-ui.expected_size: 'Expected:'
-ui.terminal_too_small: 'Terminal size too small:'
+ui.no: 'no'
+ui.yes: 'yes'
 
 language.preference_saved: Preference is saved automatically.
 language.preference_session_only: Applies to this session only.
@@ -151,7 +165,33 @@ updates.core_restart_timeout: Mihomo core upgrade timed out
 updates.core_restart_waiting: Mihomo core upgrade requested, waiting for service to restart...
 updates.up_to_date: up to date (%{current})
 
+service.disabled: Local Core management is disabled.
+service.enable_hint: Add a `manage` section to this file and choose a `mode`.
+service.direct_hint: Run Mihomo directly as the current user.
+service.system_hint: Manage Mihomo as a system service through systemd.
+service.mode: Mode
+service.direct_process: Direct
+service.system_service: System service
+service.executable: Executable
+service.data_directory: Data directory
+service.runtime_files: Runtime files
+service.persistent_files: Persistent files
+service.unit_name: Service name
+service.unit_file: Unit file
+service.starts_at_boot: Start at boot
+service.managed_by: Managed by
+service.unconfirmed_owner: Unconfirmed
+service.status: Status
+service.running: Running
+service.stopped: Stopped
+service.unconfirmed_mihomo: 'Unconfirmed Mihomo process (PID %{pid})'
+service.not_installed: Not installed
+service.install_hint: Run `%{command}` to install the service.
+service.not_loaded: systemd could not load the service unit.
 service.paths_mismatch: Service paths differ from manage.*. Check the unit and the TUI configuration.
+service.unit_core: Unit core
+service.unit_data: Unit data dir
+service.unit_config: Unit config
 service.paths_unknown: Could not determine the Mihomo paths from the service unit.
 
 profile.source.subscription_url: Subscription URL
@@ -206,7 +246,13 @@ help.connections.reverse_sort: reverse sort direction
 help.connections.sort_column: select sort column
 help.connections.terminate_filtered: terminate filtered connections
 help.connections.terminate_selected: terminate selected connection
-help.default_configuration: Default configuration
+help.tui_log: TUI log
+help.tui_management: TUI management files
+help.mihomo_executable: Mihomo executable
+help.mihomo_data_directory: Mihomo data directory
+help.mihomo_configuration: Mihomo configuration
+help.service_unit_install_path: Service unit install path
+help.section.files: File paths
 help.description: Description
 help.dns.navigate_fields: navigate query fields
 help.dns.query_records: query DNS records
@@ -246,7 +292,6 @@ help.rule_providers.update: update rule providers
 help.rules.refresh: refresh rules
 help.rules.submit_disabled: submit disabled state changes
 help.rules.toggle_disabled: toggle disabled state (selected or all filtered)
-help.runtime_configuration: Runtime configuration
 help.section.common: common
 help.section.config: '# Config (Cfg)'
 help.section.connection_settings: '## Connections Settings'
@@ -292,9 +337,13 @@ shortcuts.query: query
 shortcuts.quit: quit
 shortcuts.refresh: refresh
 shortcuts.reset: reset
+shortcuts.revert: revert
 shortcuts.select: sel
 shortcuts.setting: setting
 shortcuts.sort: sort
+shortcuts.start: start
+shortcuts.restart: restart
+shortcuts.stop: stop
 shortcuts.submit: submit
 shortcuts.terminate: terminate
 shortcuts.terminate_short: term

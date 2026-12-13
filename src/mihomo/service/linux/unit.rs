@@ -15,7 +15,7 @@ use crate::mihomo::{
 use crate::utils::signal::SigintGuard;
 
 impl ServiceConfig {
-    pub(super) fn unit_path(&self) -> PathBuf {
+    pub fn unit_path(&self) -> PathBuf {
         Path::new("/etc/systemd/system").join(self.unit_name.as_ref())
     }
 }

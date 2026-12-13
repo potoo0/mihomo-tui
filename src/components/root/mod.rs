@@ -28,6 +28,7 @@ use crate::components::header::HeaderComponent;
 use crate::components::help::HelpComponent;
 use crate::components::language::LanguageComponent;
 use crate::components::logs::LogsComponent;
+use crate::components::manage::ManageComponent;
 use crate::components::msg_box::MsgBoxComponent;
 use crate::components::overview::OverviewComponent;
 use crate::components::proxies::{
@@ -106,6 +107,7 @@ impl RootComponent {
             ComponentId::Logs => Box::new(LogsComponent::new(&ctx)),
             ComponentId::Rules => Box::new(RulesComponent::new(&ctx)?),
             ComponentId::Config => Box::new(CoreConfigComponent::new(&ctx)),
+            ComponentId::Manage => Box::new(ManageComponent::new(&ctx)?),
             ComponentId::Filter => Box::new(FilterComponent::new(&ctx)),
             ComponentId::Popup(id) => self.create_popup(id, &ctx)?,
             _ => bail!("unsupported component `{:?}`", id),

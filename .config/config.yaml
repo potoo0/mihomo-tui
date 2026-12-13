@@ -16,6 +16,14 @@ mihomo-api: http://127.0.0.1:9093
 #   data-dir: /home/you/.config/mihomo
 #   config-path: /home/you/.config/mihomo/config.yaml
 #   log-max-archives: 8  # Old Mihomo logs to retain. 0 keeps only the current log.
+# Service management on Linux installs a systemd system unit (root, logs in journald).
+# manage:
+#   mode: service
+#   core-path: /usr/bin/mihomo
+#   data-dir: /etc/mihomo
+#   config-path: /etc/mihomo/config.yaml
+#   starts-at-boot: false  # systemctl enable/disable; installing never starts the service.
+#   unit: mihomo-tui.service  # `core install --force` overwrites a foreign unit.
 
 # Mihomo external controller secret, Optional.
 # Used only by HTTP/HTTPS transports; Mihomo does not authenticate Unix socket or Windows named pipe.
@@ -49,7 +57,7 @@ runtime-config: true
 # startup-tab:
 #   - initial tab on launch; matching is case-insensitive.
 #   - accepts full tab names and the short names used in compact headers.
-#   - full names: Overview, Connections, Proxies, ProxyProviders, Logs, Rules, RuleProviders, Config
+#   - full names: Overview, Connections, Proxies, Logs, Rules, Config, Manage
 #   - default: Overview
 # connections.columns:
 #   - ordered list of Connections column titles, case-insensitive.

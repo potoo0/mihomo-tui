@@ -7,7 +7,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::prelude::{Color, Style};
-use ratatui::text::{Line, Span};
+use ratatui::text::Line;
 use ratatui::widgets::{Block, BorderType, Paragraph};
 use strum::{Display, EnumIter, IntoEnumIterator};
 use tokio::sync::mpsc::UnboundedSender;
@@ -20,8 +20,7 @@ use crate::store::hub::StoreRef;
 use crate::store::proxy::ProxySetting;
 use crate::ui::input::input_request;
 use crate::ui::layout::{
-    BOTTOM_TITLE_LEFT, BOTTOM_TITLE_RIGHT, bottom_title_line_text, ellipsize, popup_area,
-    top_title_line,
+    TITLE_DECORATION_WIDTH, bottom_title_line_text, ellipsize, popup_area, top_title_line,
 };
 use crate::ui::shortcut::{Fragment, Shortcut};
 use crate::ui::symbols::key;
@@ -279,9 +278,8 @@ impl Component for ProxySettingComponent {
 
         let style = if self.error.is_some() { Color::LightRed } else { Color::LightBlue };
         let error_title = self.error.map(|error| {
-            let decoration_width =
-                Span::raw(BOTTOM_TITLE_LEFT).width() + Span::raw(BOTTOM_TITLE_RIGHT).width();
-            let width = usize::from(area.width.saturating_sub(2)).saturating_sub(decoration_width);
+            let width =
+                usize::from(area.width.saturating_sub(2)).saturating_sub(TITLE_DECORATION_WIDTH);
             ellipsize(&rust_i18n::t!(error), width).into_owned()
         });
         let block = Block::bordered()

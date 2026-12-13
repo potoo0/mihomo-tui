@@ -1,4 +1,6 @@
 use std::borrow::Cow;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use const_format::concatcp;
 use ratatui::Frame;
@@ -13,6 +15,21 @@ pub const TOP_TITLE_LEFT: &str = concatcp!(TOP_RIGHT, " ");
 pub const TOP_TITLE_RIGHT: &str = concatcp!(" ", TOP_LEFT);
 pub const BOTTOM_TITLE_LEFT: &str = concatcp!(BOTTOM_RIGHT, " ");
 pub const BOTTOM_TITLE_RIGHT: &str = concatcp!(" ", BOTTOM_LEFT);
+/// Display width the `*_TITLE_LEFT` + `*_TITLE_RIGHT` pair takes on a border title;
+/// the top and bottom decorations are the same width.
+pub const TITLE_DECORATION_WIDTH: usize = 4;
+
+/// Shorten paths for display only. Keep the original path for editing and file access.
+pub fn abbreviate_home(path: &Path) -> Cow<'_, str> {
+    static HOME: LazyLock<Option<PathBuf>> = LazyLock::new(std::env::home_dir);
+    match HOME.as_deref().and_then(|home| path.strip_prefix(home).ok()) {
+        Some(relative) if relative.as_os_str().is_empty() => Cow::Borrowed("~"),
+        Some(relative) => {
+            Cow::Owned(format!("~{}{}", std::path::MAIN_SEPARATOR, relative.display()))
+        }
+        None => path.to_string_lossy(),
+    }
+}
 
 pub fn ellipsize(text: &str, width: usize) -> Cow<'_, str> {
     if Span::raw(text).width() <= width {
@@ -31,6 +48,25 @@ pub fn ellipsize(text: &str, width: usize) -> Cow<'_, str> {
         end = offset + grapheme.len();
     }
     Cow::Owned(format!("{}…", &text[..end]))
+}
+
+pub fn ellipsize_start(text: &str, width: usize) -> Cow<'_, str> {
+    if Span::raw(text).width() <= width {
+        return Cow::Borrowed(text);
+    }
+
+    let Some(mut remaining) = width.checked_sub(1) else {
+        return Cow::Borrowed("");
+    };
+    let mut start = text.len();
+    for (offset, grapheme) in text.grapheme_indices(true).rev() {
+        let Some(next) = remaining.checked_sub(Span::raw(grapheme).width()) else {
+            break;
+        };
+        remaining = next;
+        start = offset;
+    }
+    Cow::Owned(format!("…{}", &text[start..]))
 }
 
 fn padded_line(content: Span<'_>) -> Line<'_> {
@@ -133,6 +169,38 @@ mod tests {
     use ratatui::widgets::{Block, Paragraph};
 
     use super::*;
+
+    #[test]
+    fn abbreviates_only_paths_inside_home() {
+        let Some(home) = std::env::home_dir() else { return };
+        assert_eq!(abbreviate_home(&home), "~");
+        let path = home.join("profiles").join("dev");
+        let short = Path::new("~").join("profiles").join("dev");
+        assert_eq!(abbreviate_home(&path), short.to_string_lossy());
+        let mut sibling = home.into_os_string();
+        sibling.push("-other");
+        let sibling = PathBuf::from(sibling);
+        assert_eq!(abbreviate_home(&sibling), sibling.to_string_lossy());
+    }
+
+    #[test]
+    fn ellipsize_start_preserves_whole_graphemes() {
+        assert_eq!(ellipsize_start("测试", 4), "测试");
+        assert_eq!(ellipsize_start("测试", 3), "…试");
+        assert_eq!(ellipsize_start("ab👩‍💻c", 3), "…c");
+        assert_eq!(ellipsize_start("long", 1), "…");
+        assert_eq!(ellipsize_start("long", 0), "");
+    }
+
+    #[test]
+    fn title_decoration_width_matches_the_decorations() {
+        // "1" is one cell wide, so the rest of the line is the decoration.
+        assert_eq!(top_title_line_text("1", Style::default()).width() - 1, TITLE_DECORATION_WIDTH);
+        assert_eq!(
+            bottom_title_line_text("1", Style::default()).width() - 1,
+            TITLE_DECORATION_WIDTH
+        );
+    }
 
     #[test]
     fn popup_clears_its_outer_margin_and_preserves_the_background_outside() {

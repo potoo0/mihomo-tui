@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+use std::path::absolute;
+
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
@@ -9,9 +12,10 @@ use ratatui::widgets::{Block, BorderType, Paragraph};
 
 use crate::app::action::Action;
 use crate::components::{Component, ComponentContext, HORIZ_STEP, PopupComponent, PopupId};
-use crate::config::get_config_path;
 use crate::config::runtime::runtime_path_for;
-use crate::ui::layout::{popup_area, top_title_line};
+use crate::config::{ManageConfig, get_project_dir};
+use crate::mihomo::DirectPaths;
+use crate::ui::layout::{abbreviate_home, popup_area, top_title_line};
 use crate::ui::scrollbar::Scroller;
 use crate::ui::shortcut::{DEFAULT_HL_COLOR, Fragment, Shortcut};
 use crate::ui::symbols::arrow;
@@ -22,6 +26,7 @@ const HELP_GAP: u16 = 4;
 
 #[derive(Debug)]
 pub struct HelpComponent {
+    files: Vec<(Line<'static>, String)>,
     scroller: Scroller,
     horiz_scroller: Scroller,
 }
@@ -29,53 +34,63 @@ pub struct HelpComponent {
 enum HelpRow<'a> {
     Empty,
     Title(Line<'a>),
-    Entry { left: Span<'a>, right: Span<'a> },
+    Entry { left: Line<'a>, right: Span<'a> },
 }
 
 impl<'a> HelpRow<'a> {
-    fn key_title(s: impl Into<Span<'a>>) -> Self {
+    fn key_title(s: impl Into<Span<'static>>) -> Self {
+        let s = s.into();
         Self::Title(Line::from(vec![
             "--- ".into(),
-            localized_span(s.into()).italic().bold(),
+            localized_span(&s).italic().bold(),
             " ---".into(),
         ]))
     }
 
-    fn entry(left: impl Into<Span<'a>>, right: impl Into<Span<'a>>) -> Self {
-        Self::Entry { left: localized_span(left.into()), right: localized_span(right.into()) }
+    fn entry(left: impl Into<Span<'static>>, right: impl Into<Span<'static>>) -> Self {
+        let left = left.into();
+        let right = right.into();
+        Self::Entry { left: Line::from(vec![localized_span(&left)]), right: localized_span(&right) }
     }
 
-    fn key_entry(key: &'a str, description: &'a str) -> Self {
+    fn key_entry(key: &'static str, description: &'static str) -> Self {
         Self::entry(Span::styled(key, Style::default().fg(DEFAULT_HL_COLOR)), description)
+    }
+
+    fn file(label: &Line<'static>, path: &'a str) -> Self {
+        let left = Line::from(
+            label.spans.iter().map(|span| localized_span(span).bold()).collect::<Vec<_>>(),
+        );
+        Self::Entry { left, right: Span::raw(path) }
     }
 }
 
-fn localized_span(span: Span<'_>) -> Span<'_> {
-    let content = rust_i18n::t!(span.content.as_ref()).into_owned();
+fn localized_span(span: &Span<'static>) -> Span<'static> {
+    let content = match &span.content {
+        Cow::Borrowed(key) => rust_i18n::t!(*key),
+        Cow::Owned(key) => Cow::Owned(rust_i18n::t!(key.as_str()).into_owned()),
+    };
     Span::styled(content, span.style)
 }
 
 impl HelpComponent {
-    pub fn new(_ctx: &ComponentContext) -> Self {
-        Self { scroller: Default::default(), horiz_scroller: Scroller::new(HORIZ_STEP) }
+    pub fn new(ctx: &ComponentContext) -> Self {
+        Self {
+            files: build_files(ctx),
+            scroller: Default::default(),
+            horiz_scroller: Scroller::new(HORIZ_STEP),
+        }
     }
 
-    fn rows<'a>() -> Vec<HelpRow<'a>> {
-        let config_path = get_config_path();
-        let runtime_path = runtime_path_for(&config_path);
-
-        vec![
+    fn rows<'a>(files: &'a [(Line<'static>, String)]) -> Vec<HelpRow<'a>> {
+        let mut rows = vec![
             HelpRow::Empty,
-            HelpRow::Empty,
-            HelpRow::entry(
-                Span::raw("help.default_configuration").bold(),
-                format!("'{}'", config_path.display()),
-            ),
-            HelpRow::entry(
-                Span::raw("help.runtime_configuration").bold(),
-                format!("'{}'", runtime_path.display()),
-            ),
             HelpRow::entry(Span::raw("help.version").bold(), REPOSITORY_URL),
+            HelpRow::Empty,
+            HelpRow::key_title("help.section.files"),
+        ];
+        rows.extend(files.iter().map(|(label, path)| HelpRow::file(label, path)));
+        rows.extend([
             // >>> key bindings
             HelpRow::Empty,
             HelpRow::entry(Span::raw("help.key").bold(), Span::raw("help.description").bold()),
@@ -194,11 +209,12 @@ impl HelpComponent {
             HelpRow::key_entry("k / Up, j / Down", "help.dns.scroll_answers"),
             HelpRow::Empty,
             HelpRow::Empty,
-        ]
+        ]);
+        rows
     }
 
-    fn lines<'a>(gap: u16, center: u16) -> Vec<Line<'a>> {
-        Self::rows()
+    fn lines<'a>(files: &'a [(Line<'static>, String)], gap: u16, center: u16) -> Vec<Line<'a>> {
+        Self::rows(files)
             .into_iter()
             .map(|row| match row {
                 HelpRow::Empty => Line::raw(""),
@@ -215,12 +231,10 @@ impl HelpComponent {
 
                     // Pad left to align right-edge to center
                     let pad_left = center.saturating_sub(left_len).saturating_sub(gap / 2);
-                    let spans = vec![
-                        " ".repeat(pad_left as usize).into(),
-                        left,
-                        " ".repeat(gap as usize).into(),
-                        right,
-                    ];
+                    let mut spans = vec![" ".repeat(pad_left as usize).into()];
+                    spans.extend(left.spans);
+                    spans.push(" ".repeat(gap as usize).into());
+                    spans.push(right);
                     Line::from(spans)
                 }
             })
@@ -294,7 +308,7 @@ impl Component for HelpComponent {
 
         // content
         let center_x = (inner.width as f32 * 0.35) as u16;
-        let lines = Self::lines(HELP_GAP, center_x);
+        let lines = Self::lines(&self.files, HELP_GAP, center_x);
 
         self.scroller.length(lines.len(), inner.height as usize);
         let max_width = lines.iter().map(Line::width).max().unwrap_or(0);
@@ -308,4 +322,104 @@ impl Component for HelpComponent {
 
         Ok(())
     }
+}
+
+fn build_files(ctx: &ComponentContext) -> Vec<(Line<'static>, String)> {
+    let runtime_path = runtime_path_for(&ctx.config_path);
+    let config_files = match (ctx.config_path.file_name(), runtime_path.file_name()) {
+        (Some(config), Some(runtime)) if ctx.config.runtime_config => {
+            ctx.config_path.with_file_name(format!(
+                "{{{},{}}}",
+                config.to_string_lossy(),
+                runtime.to_string_lossy()
+            ))
+        }
+        _ => ctx.config_path.clone(),
+    };
+    let mut files = vec![(Line::raw("ui.tui_config"), abbreviate_home(&config_files).into_owned())];
+    if let Some(path) = ctx.config.log_file.as_deref() {
+        let path = absolute(path)
+            .map_or_else(|_| path.to_owned(), |path| abbreviate_home(&path).into_owned());
+        files.push((Line::raw("help.tui_log"), path));
+    }
+    {
+        let data = get_project_dir().data_local_dir().join("{profiles/,overrides/}");
+        files.push((Line::raw("help.tui_management"), abbreviate_home(&data).into_owned()));
+
+        let Some(manage) = &ctx.config.manage else { return files };
+        let paths = manage.paths();
+        for (key, path) in [
+            ("help.mihomo_executable", &paths.core_path),
+            ("help.mihomo_data_directory", &paths.data_dir),
+            ("help.mihomo_configuration", &paths.config_path),
+        ] {
+            files.push((Line::raw(key), abbreviate_home(path).into_owned()));
+        }
+        if let ManageConfig::Direct(_) = manage
+            && let Some(storage) = DirectPaths::for_current_user()
+        {
+            use const_format::concatcp;
+
+            use crate::ui::symbols::dot;
+
+            for (key, files_path) in super::manage::direct_storage_files(&storage) {
+                let label = Line::from(vec![
+                    Span::raw("service.direct_process"),
+                    Span::raw(concatcp!(" ", dot::BLACK, " ")),
+                    Span::raw(key),
+                ]);
+                files.push((label, files_path));
+            }
+        }
+        #[cfg(target_os = "linux")]
+        if let ManageConfig::Service(service) = manage {
+            files.push((
+                Line::raw("help.service_unit_install_path"),
+                service.unit_path().display().to_string(),
+            ));
+        }
+    }
+    files
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn management_files_follow_the_configured_mode() -> Result<()> {
+    use std::sync::Arc;
+
+    use crate::mihomo::{DirectConfig, MihomoPaths, ServiceConfig};
+
+    let mut ctx = ComponentContext::test_ctx();
+    let paths = MihomoPaths {
+        core_path: "/usr/bin/mihomo".into(),
+        data_dir: "/var/lib/mihomo".into(),
+        config_path: "/etc/mihomo/custom.yaml".into(),
+    };
+    let mut files_for = |manage| {
+        Arc::make_mut(&mut ctx.config).manage = manage;
+        build_files(&ctx).into_iter().map(|(_, path)| path).collect::<Vec<_>>()
+    };
+    let disabled = files_for(None);
+    assert!(disabled.iter().any(|path| path.ends_with("{profiles/,overrides/}")));
+
+    let direct = files_for(Some(ManageConfig::Direct(DirectConfig {
+        paths: paths.clone(),
+        log_max_archives: 8,
+    })));
+    let service = files_for(Some(ManageConfig::Service(ServiceConfig {
+        paths,
+        unit_name: "custom.service".to_owned().try_into()?,
+        starts_at_boot: false,
+    })));
+    for files in [&direct, &service] {
+        assert!(files.iter().any(|path| path.ends_with("{profiles/,overrides/}")));
+        for expected in ["/usr/bin/mihomo", "/var/lib/mihomo", "/etc/mihomo/custom.yaml"] {
+            assert!(files.iter().any(|path| path == expected));
+        }
+    }
+    assert!(direct.iter().any(|path| path.contains("process.json")));
+    assert!(!direct.iter().any(|path| path.ends_with(".service")));
+    assert!(!service.iter().any(|path| path.contains("process.json")));
+    assert!(service.iter().any(|path| path == "/etc/systemd/system/custom.service"));
+    Ok(())
 }

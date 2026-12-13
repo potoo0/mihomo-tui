@@ -3,7 +3,7 @@ mod manage;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-pub use manage::ManageAction;
+pub use manage::{CoreOperation, ManageAction, OperationResult};
 
 use crate::app::message::{AppMessage, MsgBoxRequest};
 use crate::components::{ComponentId, FocusTarget};

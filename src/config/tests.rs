@@ -1055,6 +1055,8 @@ fn test_config_ui_startup_tab_accepts_tab_display_names() {
         ("Logs", ComponentId::Logs),
         ("Rules", ComponentId::Rules),
         ("Config", ComponentId::Config),
+        ("Manage", ComponentId::Manage),
+        ("Mng", ComponentId::Manage),
         ("LOGS", ComponentId::Logs),
         ("View", ComponentId::Overview),
         ("Cfg", ComponentId::Config),

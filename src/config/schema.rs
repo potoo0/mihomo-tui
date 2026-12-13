@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::i18n::Language;
-use crate::mihomo::{DirectConfig, ServiceConfig};
+use crate::mihomo::{DirectConfig, MihomoPaths, ServiceConfig};
 use crate::models::sort::{ProxySortField, SortDir};
 
 #[derive(Clone, Debug, Deserialize)]
@@ -51,6 +51,13 @@ pub enum ManageConfig {
 }
 
 impl ManageConfig {
+    pub fn paths(&self) -> &MihomoPaths {
+        match self {
+            Self::Direct(direct) => &direct.paths,
+            Self::Service(service) => &service.paths,
+        }
+    }
+
     pub fn resolve_relative_to(&mut self, base: &Path) -> Result<()> {
         let paths = match self {
             Self::Direct(direct) => &mut direct.paths,

@@ -11,9 +11,14 @@ use crate::ui::symbols::PAUSE;
 #[derive(Clone, Copy)]
 pub enum Status {
     Loading,
+    Saving,
+    Deleting,
     Updating,
     Testing,
     Querying,
+    Starting,
+    Restarting,
+    Stopping,
     Capture,
     Live,
     Paused,
@@ -23,9 +28,14 @@ impl Status {
     fn key(self) -> &'static str {
         match self {
             Self::Loading => "status.loading",
+            Self::Saving => "status.saving",
+            Self::Deleting => "status.deleting",
             Self::Updating => "status.updating",
             Self::Testing => "status.testing",
             Self::Querying => "status.querying",
+            Self::Starting => "status.starting",
+            Self::Restarting => "status.restarting",
+            Self::Stopping => "status.stopping",
             Self::Capture => "status.capture",
             Self::Live => "status.live",
             Self::Paused => "status.paused",
@@ -33,14 +43,11 @@ impl Status {
     }
 
     fn style(self) -> Style {
-        let style = Style::default().bold();
+        let style = Style::default().bold().fg(Color::White).bg(Color::Green);
         match self {
-            Self::Loading | Self::Updating | Self::Testing | Self::Querying => {
-                style.fg(Color::White).bg(Color::Green)
-            }
-            Self::Capture => style.fg(Color::White).bg(Color::Blue),
-            Self::Live => style.bg(Color::Green),
-            Self::Paused => style.bg(Color::Red),
+            Self::Capture => style.bg(Color::Blue),
+            Self::Deleting | Self::Paused => style.bg(Color::Red),
+            _ => style,
         }
     }
 
@@ -52,9 +59,7 @@ impl Status {
                 .to_symbol_span(state),
             Self::Paused => Span::raw(const_format::concatcp!(PAUSE, " ")),
             Self::Testing => Throbber::default().throbber_set(BLACK_CIRCLE).to_symbol_span(state),
-            Self::Loading | Self::Updating | Self::Querying | Self::Live => {
-                Throbber::default().to_symbol_span(state)
-            }
+            _ => Throbber::default().to_symbol_span(state),
         }
     }
 

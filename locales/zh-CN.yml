@@ -4,14 +4,17 @@ tabs.config: 配置
 tabs.connections: 连接
 tabs.language: 语言
 tabs.logs: 日志
+tabs.manage: 管理
 tabs.overview: 概览
 tabs.proxies: 代理
 tabs.proxy_providers: 订阅
 tabs.rule_providers: 规则集合
 tabs.rules: 规则
+tabs.service: 服务
 tabs.short.config: 配置
 tabs.short.connections: 连接
 tabs.short.logs: 日志
+tabs.short.manage: 管理
 tabs.short.overview: 概览
 tabs.short.proxies: 代理
 tabs.short.rules: 规则
@@ -23,6 +26,7 @@ titles.core_config: 内核配置
 titles.detail: 详情
 titles.dns_query: DNS 查询
 titles.error: 错误
+titles.trust_mihomo: 信任 Mihomo 可执行文件
 titles.help: 帮助
 titles.inspect: 检查
 titles.proxy_settings: 代理设置
@@ -66,20 +70,30 @@ columns.updated_at: 更新时间
 columns.vehicle_type: 载入方式
 
 status.capture: 快照
+status.deleting: 删除中
 status.live: 实时
 status.loading: 加载中
 status.paused: 暂停
 status.querying: 查询中
-status.refreshing: 刷新中...
+status.refreshing: 刷新中
+status.restarting: 重启中
+status.starting: 启动中
+status.stopping: 停止中
+status.saving: 保存中
 status.testing: 测试中
 status.unknown: 未知
 status.updating: 更新中
 
+ui.expected_size: 需要尺寸：
+ui.terminal_too_small: 终端尺寸过小：
+ui.empty: 暂无内容
+ui.configuration: 配置文件
+ui.tui_config: TUI 配置文件
 common.no: 否
 common.yes: 是
 
-ui.expected_size: 需要尺寸：
-ui.terminal_too_small: 终端尺寸过小：
+ui.no: 否
+ui.yes: 是
 
 language.preference_saved: 语言偏好会自动保存。
 language.preference_session_only: 语言偏好仅当前会话生效。
@@ -151,7 +165,33 @@ updates.core_restart_timeout: Mihomo 内核升级超时
 updates.core_restart_waiting: 已请求升级 Mihomo 内核，等待服务重启…
 updates.up_to_date: 已是最新版本（%{current}）
 
+service.disabled: 未启用本机内核托管。
+service.enable_hint: 请在此文件中添加 `manage` 配置，并选择以下一种 `mode`。
+service.direct_hint: 以当前用户身份直接运行 Mihomo。
+service.system_hint: 通过 systemd 系统服务管理 Mihomo。
+service.mode: 模式
+service.direct_process: 直接运行
+service.system_service: 系统服务
+service.executable: 可执行文件
+service.data_directory: 数据目录
+service.runtime_files: 运行时文件
+service.persistent_files: 持久化文件
+service.unit_name: 服务名称
+service.unit_file: 服务单元文件
+service.starts_at_boot: 开机自启
+service.managed_by: 管理方
+service.unconfirmed_owner: 未确认
+service.status: 状态
+service.running: 运行中
+service.stopped: 已停止
+service.unconfirmed_mihomo: '未确认归属的 Mihomo 进程（PID %{pid}）'
+service.not_installed: 未安装
+service.install_hint: 请执行 `%{command}` 安装服务。
+service.not_loaded: systemd 未能加载服务单元。
 service.paths_mismatch: 服务路径与 manage.* 不一致，请核对服务单元和 TUI 配置。
+service.unit_core: 服务内核
+service.unit_data: 服务数据目录
+service.unit_config: 服务配置文件
 service.paths_unknown: 无法从服务单元确定 Mihomo 的路径。
 
 profile.source.subscription_url: 订阅 URL
@@ -206,7 +246,13 @@ help.connections.reverse_sort: 反转排序方向
 help.connections.sort_column: 选择排序列
 help.connections.terminate_filtered: 终止筛选出的连接
 help.connections.terminate_selected: 终止选中连接
-help.default_configuration: 默认配置
+help.tui_log: TUI 日志
+help.tui_management: TUI 管理文件
+help.mihomo_executable: Mihomo 可执行文件
+help.mihomo_data_directory: Mihomo 数据目录
+help.mihomo_configuration: Mihomo 配置文件
+help.service_unit_install_path: 服务单元安装路径
+help.section.files: 文件路径
 help.description: 说明
 help.dns.navigate_fields: 切换查询输入项
 help.dns.query_records: 查询 DNS 记录
@@ -246,7 +292,6 @@ help.rule_providers.update: 更新规则集合
 help.rules.refresh: 刷新规则
 help.rules.submit_disabled: 提交禁用状态变更
 help.rules.toggle_disabled: 切换禁用状态（选中项或筛选结果）
-help.runtime_configuration: 运行时配置
 help.section.common: 通用
 help.section.config: '# 配置'
 help.section.connection_settings: '## 连接设置'
@@ -292,9 +337,13 @@ shortcuts.query: 查询
 shortcuts.quit: 退出
 shortcuts.refresh: 刷新
 shortcuts.reset: 重置
+shortcuts.revert: 恢复
 shortcuts.select: 选择
 shortcuts.setting: 设置
 shortcuts.sort: 排序
+shortcuts.start: 启动
+shortcuts.restart: 重启
+shortcuts.stop: 停止
 shortcuts.submit: 提交
 shortcuts.terminate: 终止
 shortcuts.terminate_short: 终止

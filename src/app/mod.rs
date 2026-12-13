@@ -143,8 +143,14 @@ impl App {
                 crate::i18n::set_language(*language);
             }
             Action::SelfUpdate(restart) => self.handle_self_update(tui, *restart)?,
-            #[cfg(target_os = "linux")]
             Action::Manage(manage) => match manage {
+                ManageAction::RunService(operation) => {
+                    tui.release_terminal()?;
+                    let result = operation.run(None).await;
+                    tui.enter()?;
+                    tui.clear_screen()?;
+                    let _ = operation.result.try_send(result.map(Some));
+                }
                 #[cfg(target_os = "linux")]
                 ManageAction::ApplyProtectedProfile(apply) => {
                     if let Some(write) = apply.prepare() {
