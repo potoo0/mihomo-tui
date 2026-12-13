@@ -151,6 +151,11 @@ updates.core_restart_timeout: Mihomo core upgrade timed out
 updates.core_restart_waiting: Mihomo core upgrade requested, waiting for service to restart...
 updates.up_to_date: up to date (%{current})
 
+profile.source.subscription_url: Subscription URL
+profile.source.local_file: Local file
+
+overrides.invalid_mixed_port: Enter an integer from 1 to 65535
+
 actions.load_proxy: Load proxy
 actions.save_runtime_config: Save runtime config
 actions.spawn_external_editor: Spawn external editor

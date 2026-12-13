@@ -151,6 +151,11 @@ updates.core_restart_timeout: Mihomo 内核升级超时
 updates.core_restart_waiting: 已请求升级 Mihomo 内核，等待服务重启…
 updates.up_to_date: 已是最新版本（%{current}）
 
+profile.source.subscription_url: 订阅 URL
+profile.source.local_file: 本地文件
+
+overrides.invalid_mixed_port: 请输入 1–65535 的整数
+
 actions.load_proxy: 加载代理
 actions.save_runtime_config: 保存运行时配置
 actions.spawn_external_editor: 启动外部编辑器
