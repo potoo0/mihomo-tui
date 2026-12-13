@@ -7,6 +7,16 @@
 #   Windows named pipe: wrap the path in single quotes, e.g. '\\.\pipe\mihomo'
 mihomo-api: http://127.0.0.1:9093
 
+# Local Core management is opt-in.
+# Direct management on Linux runs Mihomo as the current user.
+# Relative paths are resolved from the mihomo-tui config directory.
+# manage:
+#   mode: direct
+#   core-path: /home/you/.local/bin/mihomo
+#   data-dir: /home/you/.config/mihomo
+#   config-path: /home/you/.config/mihomo/config.yaml
+#   log-max-archives: 8  # Old Mihomo logs to retain. 0 keeps only the current log.
+
 # Mihomo external controller secret, Optional.
 # Used only by HTTP/HTTPS transports; Mihomo does not authenticate Unix socket or Windows named pipe.
 #mihomo-secret:

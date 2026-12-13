@@ -91,7 +91,12 @@ cargo install --path . --locked
 
 ```
 $ mihomo-tui -h
-Usage: mihomo-tui [OPTIONS]
+Usage: mihomo-tui [OPTIONS] [COMMAND]
+
+Commands:
+  update  Update mihomo-tui
+  core    Manage the Mihomo Core selected in the TUI configuration (Linux)
+  help    Print this message or the help of the given subcommand(s)
 
 Options:
   -c, --config <CONFIG_FILE>
@@ -100,7 +105,7 @@ Options:
       --runtime-config [<BOOL>]
           Load and save runtime UI/proxy settings (no value means true; omitted uses config) [possible values: true, false]
       --update
-          Self-update before starting
+          Deprecated. Use the `update` command instead.
   -h, --help
           Print help
   -V, --version
@@ -244,6 +249,38 @@ pipe API access. Protect IPC endpoints with Unix file permissions or Windows nam
 `mihomo-tui` sends the configured secret only over HTTP/HTTPS.
 
 For the full default config, see [.config/config.yaml](./.config/config.yaml).
+
+### Manage a local Core on Linux
+
+Add the Core startup paths to your existing TUI configuration. Relative paths are
+resolved from the directory containing this configuration.
+
+```yaml
+manage:
+  mode: direct
+  core-path: /home/you/.local/bin/mihomo
+  data-dir: /home/you/.config/mihomo
+  config-path: /home/you/.config/mihomo/config.yaml
+  log-max-archives: 8
+```
+
+Prepare the Mihomo data directory and configuration for the current user. Set
+`mihomo-api` to match the controller in that configuration. In Manage → Service,
+press `s` to start, `x` to stop, or `r` to restart. On first use, Direct
+automatically records a fingerprint for a user-owned executable in the user's
+home directory if its path is protected from other users and it has no file
+capabilities. Other first uses and changes to the recorded path or fingerprint
+require confirmation. Mihomo keeps running after the TUI exits. Linux Direct
+uses pidfds to identify the process during Stop.
+
+Each launch archives the previous `mihomo.log` with a UTC timestamp and prunes
+older archives. `log-max-archives` defaults to 8 and counts archived logs.
+Set it to 0 to keep only the current log.
+
+From a shell, use `mihomo-tui core status`, `mihomo-tui core start`,
+`mihomo-tui core stop`, or `mihomo-tui core restart`. They share the TUI's
+process and trust records. Use `--config <file>` to select a different TUI
+configuration.
 
 ## Acknowledgments
 

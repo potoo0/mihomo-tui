@@ -1,0 +1,94 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
+
+use rustix::process::geteuid;
+use tempfile::TempDir;
+
+use super::*;
+use crate::mihomo::MihomoPaths;
+use crate::mihomo::process::ProcessRecord;
+
+fn fixture(directory: &TempDir) -> Result<(Direct, State)> {
+    let root = directory.path();
+    let core_path = root.join("direct-test");
+    // This ELF accepts the Core arguments and exits successfully. Force explicit trust.
+    fs::copy("/bin/true", &core_path)?;
+    fs::set_permissions(&core_path, fs::Permissions::from_mode(0o775))?;
+    let data_dir = root.join("data");
+    fs::create_dir(&data_dir)?;
+    let config_path = root.join("config.yaml");
+    fs::write(&config_path, "mixed-port: 7890\n")?;
+    let backend = Direct::new(DirectConfig {
+        paths: MihomoPaths { core_path, data_dir, config_path },
+        log_max_archives: 8,
+    });
+    let state = State::open(DirectPaths::new(root.join("runtime"), root.join("state")))?;
+    let Err(BackendError::ConfirmationRequired(identity)) = backend.prepare_launch(&state) else {
+        panic!("An untrusted executable must require confirmation");
+    };
+    assert_eq!(identity.path, fs::canonicalize(&backend.config.paths.core_path)?);
+
+    Executable::open(&backend.config.paths.core_path)?
+        .approve(&identity, &state.paths.trust)
+        .unwrap();
+    Ok((backend, state))
+}
+
+#[test]
+fn an_approved_command_can_start_in_the_data_directory() -> Result<()> {
+    let directory = TempDir::new()?;
+    let (backend, state) = fixture(&directory)?;
+    let prepared = backend.prepare_launch(&state).unwrap();
+    let data_dir = &backend.config.paths.data_dir;
+
+    let mut command = backend.build_command(&prepared);
+    assert_eq!(command.get_current_dir(), Some(data_dir.as_path()));
+    assert!(command.status()?.success());
+    Ok(())
+}
+
+#[test]
+fn failed_restart_preflight_keeps_the_running_core_and_record() -> Result<()> {
+    let directory = TempDir::new()?;
+    let (backend, state) = fixture(&directory)?;
+    let paths = &backend.config.paths;
+    fs::remove_dir(&paths.data_dir)?;
+    let mut child = Command::new("sleep").arg("10").spawn()?;
+    let process = ProcessRecord::read(child.id())?.unwrap();
+    state.save_record(&RunningCore { process, config_path: paths.config_path.clone() })?;
+    let result = backend.run_locked(&state, CoreAction::Restart);
+    let alive = child.try_wait()?.is_none();
+    if alive {
+        child.kill()?;
+    }
+    child.wait()?;
+    let Err(BackendError::Failed(error)) = result else { panic!("Restart should fail") };
+    assert!(error.to_string().contains("Mihomo data directory"), "{error:#}");
+    assert!(alive);
+    assert_eq!(state.load_record()?.unwrap().process.pid, child.id());
+    Ok(())
+}
+
+#[test]
+fn preparing_an_existing_data_directory_preserves_its_permissions() -> Result<()> {
+    let directory = TempDir::new()?;
+    let (backend, _) = fixture(&directory)?;
+    let data_dir = &backend.config.paths.data_dir;
+
+    fs::set_permissions(data_dir, fs::Permissions::from_mode(0o750))?;
+    backend.prepare_data_dir()?;
+    assert_eq!(fs::metadata(data_dir)?.permissions().mode() & 0o777, 0o750);
+
+    // Root is not subject to the directory mode this case relies on.
+    if !geteuid().is_root() {
+        for mode in [0o500, 0o600] {
+            fs::set_permissions(data_dir, fs::Permissions::from_mode(mode))?;
+            let result = backend.prepare_data_dir();
+            fs::set_permissions(data_dir, fs::Permissions::from_mode(0o700))?;
+            let error = result.unwrap_err();
+            assert!(error.to_string().contains("manage.mode: service"), "{error:#}");
+        }
+    }
+    Ok(())
+}

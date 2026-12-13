@@ -5,6 +5,7 @@ use clap::{CommandFactory, FromArgMatches, Parser, ValueHint};
 use crate::config::get_config_path;
 use crate::config::runtime::runtime_path_for;
 
+mod core;
 mod tui;
 mod update;
 
@@ -12,6 +13,11 @@ mod update;
 enum Command {
     #[command(about = concat!("Update ", env!("CARGO_PKG_NAME")))]
     Update,
+    /// Manage the local Mihomo Core
+    Core {
+        #[command(subcommand)]
+        action: core::Command,
+    },
 }
 
 #[derive(Debug, clap::Args)]
@@ -61,6 +67,7 @@ pub async fn run() -> anyhow::Result<()> {
     match args.command {
         None => tui::run(args.tui).await,
         Some(Command::Update) => update::run(args.tui),
+        Some(Command::Core { action }) => action.run(args.tui.config).await,
     }
 }
 

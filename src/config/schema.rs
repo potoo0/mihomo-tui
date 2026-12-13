@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use crate::i18n::Language;
+use crate::mihomo::DirectConfig;
 use crate::models::sort::{ProxySortField, SortDir};
 
 #[derive(Clone, Debug, Deserialize)]
@@ -13,6 +15,7 @@ pub struct Config {
     pub mihomo_api: MihomoApiEndpoint,
     pub mihomo_secret: Option<String>,
     pub mihomo_config_schema: Option<String>,
+    pub manage: Option<ManageConfig>,
     #[serde(default = "default_mihomo_repo")]
     pub mihomo_repo: String,
 
@@ -39,6 +42,13 @@ pub struct Config {
     pub buffer: BufferConfig,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "mode", rename_all = "kebab-case")]
+pub enum ManageConfig {
+    Direct(DirectConfig),
+    Service,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MihomoApiEndpoint {
     Http(Url),
@@ -61,7 +71,7 @@ impl MihomoApiEndpoint {
 pub struct UiConfig {
     /// UI language; stable identifiers remain English.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub language: Option<crate::i18n::Language>,
+    pub language: Option<Language>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub startup_tab: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

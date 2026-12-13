@@ -5,6 +5,7 @@ mod components;
 mod config;
 mod i18n;
 mod logging;
+mod mihomo;
 mod models;
 mod panic;
 mod store;

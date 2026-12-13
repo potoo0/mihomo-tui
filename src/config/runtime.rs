@@ -1,16 +1,15 @@
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 use tracing::warn;
 
 use crate::config::{Config, ConnectionsUiConfig, ProxyDetailUiConfig, ProxySetting, UiConfig};
 use crate::store::connections::ConnectionsSetting;
 use crate::store::hub::StoreHub;
 use crate::store::proxy::{ProxyDetailSetting, ProxyProviderDetailSetting};
+use crate::utils::atomic_file;
 
 const SCHEMA_VERSION: u16 = 2;
 
@@ -234,13 +233,7 @@ pub fn save(runtime_path: &Path, patch: RuntimePatch) -> Result<()> {
     runtime.merge(patch);
 
     let raw = yaml_serde::to_string(&runtime).context("Fail to serialize runtime config")?;
-    let mut temp = NamedTempFile::new_in(parent)
-        .with_context(|| format!("Fail to create temporary file in `{}`", parent.display()))?;
-    temp.write_all(raw.as_bytes()).with_context(|| {
-        format!("Fail to write temporary runtime config in `{}`", parent.display())
-    })?;
-    temp.as_file().sync_all().context("Fail to sync temporary runtime config")?;
-    temp.persist(runtime_path)
+    atomic_file::write(runtime_path, raw.as_bytes())
         .with_context(|| format!("Fail to replace runtime config `{}`", runtime_path.display()))?;
     Ok(())
 }

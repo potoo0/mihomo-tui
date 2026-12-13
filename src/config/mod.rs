@@ -6,7 +6,7 @@ mod tests;
 pub mod validate;
 
 use std::ops::Deref;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::{env, fs};
 
@@ -14,6 +14,8 @@ use anyhow::{Context, anyhow};
 use directories::ProjectDirs;
 pub use schema::*;
 use tracing::info;
+
+use crate::utils::atomic_file;
 
 static DEFAULT_CONFIG: &str = include_str!("../../.config/config.yaml");
 pub static PROJECT_NAME: LazyLock<&'static str> = LazyLock::new(|| {
@@ -61,7 +63,10 @@ pub fn load(path: Option<PathBuf>) -> anyhow::Result<LoadedConfig> {
 
         // If default config file does not exist, create one with default content.
         let default_config = default_config()?;
-        fs::write(&config_path, DEFAULT_CONFIG)
+        let directory = config_path.parent().context("Default config has no parent directory")?;
+        fs::create_dir_all(directory)
+            .with_context(|| format!("Fail to create directory `{}`", directory.display()))?;
+        atomic_file::write(&config_path, DEFAULT_CONFIG.as_bytes())
             .with_context(|| format!("Fail to write file `{}`", config_path.display()))?;
         info!("Created default config file at `{}`", config_path.display());
         default_config
@@ -69,6 +74,9 @@ pub fn load(path: Option<PathBuf>) -> anyhow::Result<LoadedConfig> {
 
     if let Some(parent) = config_path.parent() {
         config.mihomo_api.resolve_relative_to(parent);
+        if let Some(ManageConfig::Direct(spec)) = &mut config.manage {
+            spec.paths.resolve_relative_to(&env::current_dir()?.join(parent))?;
+        }
     }
 
     Ok(LoadedConfig { config, config_path, runtime_path })
@@ -80,7 +88,7 @@ pub fn default_config() -> anyhow::Result<Config> {
     Ok(default_config)
 }
 
-fn read_from_file(path: &PathBuf) -> anyhow::Result<Config> {
+fn read_from_file(path: &Path) -> anyhow::Result<Config> {
     if !path.is_file() {
         return Err(anyhow!("Config file `{}` does not exist", path.display()));
     }
@@ -94,14 +102,7 @@ fn read_from_file(path: &PathBuf) -> anyhow::Result<Config> {
 
 #[cfg(not(test))]
 pub fn get_config_path() -> PathBuf {
-    let dir = get_project_dir().config_dir().to_owned();
-    if !dir.is_dir() {
-        fs::create_dir_all(&dir)
-            .with_context(|| format!("Fail to create directory `{}`", dir.display()))
-            .unwrap();
-    }
-
-    dir.join("config.yaml")
+    get_project_dir().config_dir().join("config.yaml")
 }
 
 #[cfg(test)]
