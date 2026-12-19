@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
 
+use crate::mihomo::privilege::check_system_executable;
+
 /// An opened, unprivileged Linux ELF executable.
 pub struct Executable {
     path: PathBuf,
@@ -40,6 +42,12 @@ impl Executable {
     pub fn file(&self) -> &File {
         &self.file
     }
+
+    /// systemd resolves the configured path on every start, long after installation.
+    pub fn open_for_service(path: &Path) -> Result<Self> {
+        let path = check_system_executable(path)?;
+        Self::open(&path)
+    }
 }
 
 #[cfg(test)]
@@ -73,6 +81,7 @@ mod tests {
         write_executable(&path, contents, 0o755)?;
         let executable = Executable::open(&path)?;
         assert_eq!(executable.path(), fs::canonicalize(&path)?);
+        assert!(Executable::open_for_service(&path).is_err(), "user-controlled directory");
         Ok(())
     }
 }

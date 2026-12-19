@@ -1,11 +1,16 @@
+mod manage;
+
 use std::path::PathBuf;
 use std::sync::Arc;
+
+pub use manage::ManageAction;
 
 use crate::app::message::{AppMessage, MsgBoxRequest};
 use crate::components::{ComponentId, FocusTarget};
 use crate::models::proxy::Proxy;
 use crate::models::{Connection, Version};
 use crate::ui::shortcut::Shortcut;
+use crate::utils::editor::Editor;
 
 #[derive(Debug, Clone)]
 pub enum Action {
@@ -33,8 +38,7 @@ pub enum Action {
     RefreshVersion,
     CoreVersionUpdated(Version),
     SpawnExternalEditor {
-        editor: String,
-        args: Vec<String>,
+        editor: Editor,
         filepath: PathBuf,
     },
     Help,
@@ -62,6 +66,7 @@ pub enum Action {
     ProxyProviderDetail(String),
     DnsQuery,
     DnsQueryResultReady,
+    Manage(ManageAction),
 }
 
 impl Action {

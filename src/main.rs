@@ -1,3 +1,5 @@
+use std::process::ExitCode;
+
 mod api;
 mod app;
 mod cli;
@@ -16,7 +18,7 @@ mod version_update;
 rust_i18n::i18n!("locales", fallback = "en");
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() -> anyhow::Result<ExitCode> {
     panic::init()?;
     cli::run().await
 }

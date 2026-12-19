@@ -1,19 +1,47 @@
 use std::fmt;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use anyhow::{Error as AnyhowError, Result};
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::config::{Config, ManageConfig};
+use crate::config::{Config, ManageConfig, MihomoApiEndpoint};
 
+#[derive(Clone)]
+pub struct MihomoApiConfig {
+    endpoint: MihomoApiEndpoint,
+    secret: Option<String>,
+}
+
+impl From<&Config> for MihomoApiConfig {
+    fn from(config: &Config) -> Self {
+        Self { endpoint: config.mihomo_api.clone(), secret: config.mihomo_secret.clone() }
+    }
+}
+
+mod apply;
 mod direct;
+#[cfg(target_os = "linux")]
+mod file;
 mod paths;
 #[cfg(target_os = "linux")]
+mod privilege;
+#[cfg(target_os = "linux")]
 mod process;
+#[cfg(target_os = "linux")]
+mod protected_profile;
+mod service;
+
+pub use apply::{ApplyProfile, ApplyStep};
 use direct::Direct;
 pub use direct::{DirectConfig, DirectPaths};
-pub use paths::MihomoPaths;
+pub use paths::{MihomoPaths, PathMatches};
+#[cfg(target_os = "linux")]
+pub use protected_profile::ProtectedProfileApply;
+pub use service::{InstallOptions, Service, ServiceConfig, ServiceStatus};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BinaryIdentity {
     pub path: PathBuf,
@@ -46,6 +74,9 @@ pub enum BackendError {
     #[error("Confirm the Mihomo executable\n{0}")]
     ConfirmationRequired(BinaryIdentity),
 
+    #[error("Operation cancelled")]
+    Cancelled,
+
     #[error("{0}")]
     Unsupported(&'static str),
 
@@ -70,6 +101,28 @@ impl fmt::Display for CoreStatus {
     }
 }
 
+#[derive(Debug)]
+pub struct CoreSnapshot {
+    pub core: CoreStatus,
+    /// Only a Service status query includes unit details. Control actions return the Core state.
+    pub service: Option<ServiceStatus>,
+}
+
+impl fmt::Display for CoreSnapshot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(service) = &self.service {
+            writeln!(f, "{service}")?;
+        }
+        write!(f, "Mihomo: {}", self.core)
+    }
+}
+
+impl From<CoreStatus> for CoreSnapshot {
+    fn from(core: CoreStatus) -> Self {
+        Self { core, service: None }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreAction {
     Status,
@@ -78,40 +131,77 @@ pub enum CoreAction {
     Restart,
 }
 
-pub trait CoreBackend {
-    fn run(&self, action: CoreAction) -> Result<CoreStatus, BackendError>;
+#[async_trait]
+pub trait ProfileApplier: Send + Sync {
+    /// Writes the Profile and reloads a running Core. A reload that fails after the file was
+    /// written is an error too: the Core keeps running with the previous configuration until
+    /// it is restarted.
+    async fn apply(&self, request: ApplyProfile) -> Result<(), BackendError>;
+}
+
+/// Core management is synchronous. Tokio callers should use `spawn_blocking`
+/// so the Linux service can wait for D-Bus on the current runtime.
+pub trait CoreBackend: ProfileApplier {
+    /// Only a Service status query includes unit details in the snapshot.
+    fn run(&self, action: CoreAction) -> Result<CoreSnapshot, BackendError>;
 }
 
 pub trait DirectBackend: CoreBackend {
-    fn new(config: DirectConfig) -> Self;
+    fn new(config: DirectConfig, api: MihomoApiConfig) -> Self;
     fn trust(&self, identity: BinaryIdentity) -> Result<(), BackendError>;
+}
+
+pub trait ServiceBackend: CoreBackend {
+    fn new(config: ServiceConfig, api: MihomoApiConfig) -> Self;
+    fn inspect_service(&self) -> Result<ServiceStatus, BackendError>;
+    fn install(&self, options: InstallOptions) -> Result<ServiceStatus, BackendError>;
+    fn uninstall(&self) -> Result<(), BackendError>;
 }
 
 pub enum CoreManager {
     Direct(Direct),
-    Service,
+    Service(Service),
 }
+
 impl CoreManager {
     pub fn new(config: &Config) -> Option<Self> {
-        Some(match config.manage.as_ref()? {
-            ManageConfig::Direct(direct) => Self::Direct(DirectBackend::new(direct.clone())),
-            ManageConfig::Service => Self::Service,
+        let manage = config.manage.as_ref()?;
+        let api = MihomoApiConfig::from(config);
+        Some(match manage {
+            ManageConfig::Direct(direct) => Self::Direct(DirectBackend::new(direct.clone(), api)),
+            ManageConfig::Service(service) => {
+                Self::Service(ServiceBackend::new(service.clone(), api))
+            }
         })
     }
-    pub fn run(&self, action: CoreAction) -> Result<CoreStatus, BackendError> {
+
+    pub fn service(&self) -> Option<&Service> {
         match self {
-            Self::Direct(backend) => backend.run(action),
-            Self::Service => {
-                Err(BackendError::Unsupported("System service management is not implemented yet"))
-            }
+            Self::Direct(_) => None,
+            Self::Service(backend) => Some(backend),
         }
     }
+
+    pub fn into_applier(self) -> Arc<dyn ProfileApplier> {
+        match self {
+            Self::Direct(backend) => Arc::new(backend),
+            Self::Service(backend) => Arc::new(backend),
+        }
+    }
+
+    pub fn run(&self, action: CoreAction) -> Result<CoreSnapshot, BackendError> {
+        match self {
+            Self::Direct(backend) => backend.run(action),
+            Self::Service(backend) => backend.run(action),
+        }
+    }
+
     pub fn trust(&self, identity: BinaryIdentity) -> Result<(), BackendError> {
         match self {
             Self::Direct(backend) => backend.trust(identity),
-            Self::Service => {
-                Err(BackendError::Unsupported("System service management is not implemented yet"))
-            }
+            Self::Service(_) => Err(BackendError::Unsupported(
+                "The Service backend starts Mihomo through systemd and does not confirm executables",
+            )),
         }
     }
 }

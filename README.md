@@ -252,6 +252,9 @@ For the full default config, see [.config/config.yaml](./.config/config.yaml).
 
 ### Manage a local Core on Linux
 
+On Linux, `service` mode reads unit properties over the D-Bus system bus and uses
+`systemctl` to install, remove and control the service. `direct` mode needs neither.
+
 Add the Core startup paths to your existing TUI configuration. Relative paths are
 resolved from the directory containing this configuration.
 

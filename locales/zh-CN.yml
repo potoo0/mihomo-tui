@@ -151,6 +151,9 @@ updates.core_restart_timeout: Mihomo 内核升级超时
 updates.core_restart_waiting: 已请求升级 Mihomo 内核，等待服务重启…
 updates.up_to_date: 已是最新版本（%{current}）
 
+service.paths_mismatch: 服务路径与 manage.* 不一致，请核对服务单元和 TUI 配置。
+service.paths_unknown: 无法从服务单元确定 Mihomo 的路径。
+
 profile.source.subscription_url: 订阅 URL
 profile.source.local_file: 本地文件
 

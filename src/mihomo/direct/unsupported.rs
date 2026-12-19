@@ -1,6 +1,9 @@
+use async_trait::async_trait;
+
 use super::DirectConfig;
 use crate::mihomo::{
-    BackendError, BinaryIdentity, CoreAction, CoreBackend, CoreStatus, DirectBackend,
+    ApplyProfile, BackendError, BinaryIdentity, CoreAction, CoreBackend, CoreSnapshot,
+    DirectBackend, MihomoApiConfig, ProfileApplier,
 };
 
 const UNAVAILABLE: &str = "Direct Mihomo management is not implemented on this platform";
@@ -8,7 +11,7 @@ const UNAVAILABLE: &str = "Direct Mihomo management is not implemented on this p
 pub struct Direct;
 
 impl DirectBackend for Direct {
-    fn new(_: DirectConfig) -> Self {
+    fn new(_: DirectConfig, _: MihomoApiConfig) -> Self {
         Self
     }
 
@@ -18,7 +21,14 @@ impl DirectBackend for Direct {
 }
 
 impl CoreBackend for Direct {
-    fn run(&self, _: CoreAction) -> Result<CoreStatus, BackendError> {
+    fn run(&self, _: CoreAction) -> Result<CoreSnapshot, BackendError> {
         Err(BackendError::Unsupported(UNAVAILABLE))
+    }
+}
+
+#[async_trait]
+impl ProfileApplier for Direct {
+    async fn apply(&self, _: ApplyProfile) -> Result<(), BackendError> {
+        Err(BackendError::Unsupported("Profile Apply is not implemented for this backend"))
     }
 }

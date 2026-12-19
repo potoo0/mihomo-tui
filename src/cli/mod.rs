@@ -1,9 +1,11 @@
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use clap::{CommandFactory, FromArgMatches, Parser, ValueHint};
 
 use crate::config::get_config_path;
 use crate::config::runtime::runtime_path_for;
+use crate::mihomo::BackendError;
 
 mod core;
 mod tui;
@@ -62,12 +64,19 @@ impl Args {
     }
 }
 
-pub async fn run() -> anyhow::Result<()> {
+pub async fn run() -> anyhow::Result<ExitCode> {
     let args = parse()?.normalize_legacy_update();
-    match args.command {
+    let result = match args.command {
         None => tui::run(args.tui).await,
         Some(Command::Update) => update::run(args.tui),
         Some(Command::Core { action }) => action.run(args.tui.config).await,
+    };
+    match result {
+        Ok(()) => Ok(ExitCode::SUCCESS),
+        Err(error) if matches!(error.downcast_ref(), Some(BackendError::Cancelled)) => {
+            Ok(ExitCode::from(130))
+        }
+        Err(error) => Err(error),
     }
 }
 
@@ -126,6 +135,21 @@ mod tests {
         assert_eq!(args.tui.config, Some(PathBuf::from("custom.yaml")));
         for value in ["yes", "0", "invalid"] {
             assert!(Args::try_parse_from(["mihomo-tui", "--runtime-config", value]).is_err());
+        }
+    }
+
+    #[test]
+    fn core_install_accepts_an_optional_force_flag() {
+        for (arguments, expected) in [
+            (vec!["mihomo-tui", "core", "install"], false),
+            (vec!["mihomo-tui", "core", "install", "--force"], true),
+        ] {
+            let args = Args::try_parse_from(arguments).unwrap();
+            let Some(Command::Core { action: core::Command::Install { force } }) = args.command
+            else {
+                panic!("expected core install");
+            };
+            assert_eq!(force, expected);
         }
     }
 }

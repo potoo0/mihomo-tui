@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::sync::mpsc::UnboundedSender;
@@ -15,6 +16,7 @@ use crate::ui::render::RenderRequester;
 #[derive(Clone)]
 pub struct ComponentContext {
     pub config: Arc<Config>,
+    pub config_path: PathBuf,
     pub api: Arc<Api>,
     pub stores: StoreHub,
     pub actions: UnboundedSender<Action>,
@@ -34,6 +36,13 @@ impl ComponentContext {
         let api = Arc::new(Api::new(&config).expect("test API client"));
         let (actions, _) = tokio::sync::mpsc::unbounded_channel();
         let scheduler = crate::app::RenderScheduler::default();
-        Self { config, api, stores: StoreHub::default(), actions, render: scheduler.requester() }
+        Self {
+            config,
+            config_path: PathBuf::from("config.yaml"),
+            api,
+            stores: StoreHub::default(),
+            actions,
+            render: scheduler.requester(),
+        }
     }
 }

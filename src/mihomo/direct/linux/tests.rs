@@ -6,6 +6,7 @@ use rustix::process::geteuid;
 use tempfile::TempDir;
 
 use super::*;
+use crate::config::MihomoApiEndpoint;
 use crate::mihomo::MihomoPaths;
 use crate::mihomo::process::ProcessRecord;
 
@@ -19,10 +20,16 @@ fn fixture(directory: &TempDir) -> Result<(Direct, State)> {
     fs::create_dir(&data_dir)?;
     let config_path = root.join("config.yaml");
     fs::write(&config_path, "mixed-port: 7890\n")?;
-    let backend = Direct::new(DirectConfig {
-        paths: MihomoPaths { core_path, data_dir, config_path },
-        log_max_archives: 8,
-    });
+    let backend = Direct::new(
+        DirectConfig {
+            paths: MihomoPaths { core_path, data_dir, config_path },
+            log_max_archives: 8,
+        },
+        MihomoApiConfig {
+            endpoint: MihomoApiEndpoint::UnixSocket(root.join("api.sock")),
+            secret: None,
+        },
+    );
     let state = State::open(DirectPaths::new(root.join("runtime"), root.join("state")))?;
     let Err(BackendError::ConfirmationRequired(identity)) = backend.prepare_launch(&state) else {
         panic!("An untrusted executable must require confirmation");

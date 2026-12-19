@@ -92,6 +92,66 @@ log-level: "info"
 }
 
 #[test]
+fn direct_management_keeps_its_flat_shape() {
+    let manage: ManageConfig = yaml_serde::from_str(
+        "mode: direct
+core-path: /usr/bin/mihomo
+data-dir: /etc/mihomo
+config-path: /etc/mihomo/config.yaml
+log-max-archives: 3",
+    )
+    .unwrap();
+    let ManageConfig::Direct(direct) = manage else { panic!("expected direct management") };
+    assert_eq!(direct.paths.core_path, PathBuf::from("/usr/bin/mihomo"));
+    assert_eq!(direct.paths.data_dir, PathBuf::from("/etc/mihomo"));
+    assert_eq!(direct.paths.config_path, PathBuf::from("/etc/mihomo/config.yaml"));
+    assert_eq!(direct.log_max_archives, 3);
+}
+
+fn service_config(settings: &str) -> String {
+    format!(
+        "mihomo-api: http://127.0.0.1:9090
+manage:
+  mode: service
+  core-path: mihomo
+  data-dir: data
+  config-path: data/config.yaml
+  {settings}
+"
+    )
+}
+
+#[test]
+fn load_resolves_service_paths_and_options() {
+    let cfg_path = TempFile::new(temp_config_path());
+    let base = cfg_path.0.parent().unwrap();
+    for (settings, starts_at_boot, unit) in [
+        ("", false, "mihomo-tui.service"),
+        ("starts-at-boot: true\n  unit: my-mihomo.service", true, "my-mihomo.service"),
+    ] {
+        fs::write(&cfg_path.0, service_config(settings)).unwrap();
+        let config = load(Some(cfg_path.0.clone())).unwrap();
+        let Some(ManageConfig::Service(service)) = &config.manage else {
+            panic!("expected service management");
+        };
+        assert_eq!(service.paths.core_path, base.join("mihomo"));
+        assert_eq!(service.paths.data_dir, base.join("data"));
+        assert_eq!(service.paths.config_path, base.join("data").join("config.yaml"));
+        assert_eq!(service.starts_at_boot, starts_at_boot);
+        assert_eq!(service.unit_name.as_ref(), unit);
+    }
+}
+
+#[test]
+fn invalid_service_unit_names_are_rejected() {
+    let cfg_path = TempFile::new(temp_config_path());
+    for unit in ["mihomo", "../mihomo.service", "-mihomo.service", "mihomo service"] {
+        fs::write(&cfg_path.0, service_config(&format!("unit: {unit:?}"))).unwrap();
+        assert!(load(Some(cfg_path.0.clone())).is_err(), "accepted the invalid unit name {unit:?}");
+    }
+}
+
+#[test]
 fn test_mihomo_api_endpoint_parsing_cases() {
     let cases = [
         (

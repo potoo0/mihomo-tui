@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -8,9 +7,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, trace};
 
 use crate::api::Api;
-use crate::app::action::Action;
+use crate::app::action::{Action, ManageAction};
 use crate::components::{Component, ComponentContext, RootComponent};
-use crate::config::Config;
+use crate::config::LoadedConfig;
 use crate::store::hub::StoreHub;
 use crate::ui::terminal::{Event, Tui};
 
@@ -37,7 +36,8 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(config: Config, runtime_path: PathBuf, api: Api) -> Result<Self> {
+    pub fn new(loaded_config: LoadedConfig, api: Api) -> Result<Self> {
+        let LoadedConfig { config, config_path, runtime_path } = loaded_config;
         let (action_tx, action_rx) = mpsc::unbounded_channel();
         let startup_tab = config.startup_tab();
         let render_scheduler = RenderScheduler::default();
@@ -47,6 +47,7 @@ impl App {
         let stores = StoreHub::default();
         let ctx = ComponentContext {
             config: Arc::clone(&config),
+            config_path: std::path::absolute(&config_path)?,
             api: Arc::clone(&api),
             stores: stores.clone(),
             actions: action_tx.clone(),
@@ -83,7 +84,7 @@ impl App {
             self.render_scheduler.request();
 
             let mut should_quit = match first_action {
-                Some(action) => self.handle_action(&mut tui, action)?,
+                Some(action) => self.handle_action(&mut tui, action).await?,
                 None => false,
             };
 
@@ -91,7 +92,7 @@ impl App {
             // Drain all queued changes before the final save on quit.
             while processed < MAX_ACTIONS_PER_BATCH || should_quit {
                 let Ok(action) = self.action_rx.try_recv() else { break };
-                should_quit |= self.handle_action(&mut tui, action)?;
+                should_quit |= self.handle_action(&mut tui, action).await?;
                 processed += 1;
             }
 
@@ -127,7 +128,7 @@ impl App {
         Ok(action)
     }
 
-    fn handle_action(&mut self, tui: &mut Tui, action: Action) -> Result<bool> {
+    async fn handle_action(&mut self, tui: &mut Tui, action: Action) -> Result<bool> {
         let should_quit = matches!(&action, Action::Quit);
         match &action {
             Action::Tick => {}
@@ -135,13 +136,26 @@ impl App {
             Action::Resize(w, h) => self.handle_resize(tui, *w, *h)?,
             // Repaint page transitions to remove terminal artifacts outside the diff buffer.
             Action::TabSwitch(_) => tui.clear_screen()?,
-            Action::SpawnExternalEditor { editor, args, filepath } => {
-                self.handle_spawn_external_editor(tui, editor, args, filepath)?
+            Action::SpawnExternalEditor { editor, filepath } => {
+                self.handle_spawn_external_editor(tui, editor, filepath)?
             }
             Action::LanguageChanged(language) => {
                 crate::i18n::set_language(*language);
             }
             Action::SelfUpdate(restart) => self.handle_self_update(tui, *restart)?,
+            #[cfg(target_os = "linux")]
+            Action::Manage(manage) => match manage {
+                #[cfg(target_os = "linux")]
+                ManageAction::ApplyProtectedProfile(apply) => {
+                    if let Some(write) = apply.prepare() {
+                        tui.release_terminal()?;
+                        let complete = write.apply();
+                        tui.enter()?;
+                        tui.clear_screen()?;
+                        complete();
+                    }
+                }
+            },
             _ => {}
         }
 

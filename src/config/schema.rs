@@ -2,11 +2,12 @@ use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::i18n::Language;
-use crate::mihomo::DirectConfig;
+use crate::mihomo::{DirectConfig, ServiceConfig};
 use crate::models::sort::{ProxySortField, SortDir};
 
 #[derive(Clone, Debug, Deserialize)]
@@ -46,7 +47,17 @@ pub struct Config {
 #[serde(tag = "mode", rename_all = "kebab-case")]
 pub enum ManageConfig {
     Direct(DirectConfig),
-    Service,
+    Service(ServiceConfig),
+}
+
+impl ManageConfig {
+    pub fn resolve_relative_to(&mut self, base: &Path) -> Result<()> {
+        let paths = match self {
+            Self::Direct(direct) => &mut direct.paths,
+            Self::Service(service) => &mut service.paths,
+        };
+        paths.resolve_relative_to(base)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

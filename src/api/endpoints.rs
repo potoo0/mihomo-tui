@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -353,14 +354,16 @@ impl Api {
         Ok(())
     }
 
-    pub async fn reload_config(&self) -> Result<()> {
-        let body = r#"{"path":"","payload":""}"#;
+    pub async fn reload_config(&self, path: Option<&Path>) -> Result<()> {
+        let path = path
+            .unwrap_or_else(|| Path::new(""))
+            .to_str()
+            .context("Mihomo configuration path must be valid UTF-8")?;
         let resp = self
             .client
             .put(self.api.join("/configs")?)
-            .body(body)
+            .json(&json!({"path": path, "payload": ""}))
             .query(&[("force", "true")])
-            .header(CONTENT_TYPE, HeaderValue::from_static("application/json"))
             .timeout(LONG_API_REQUEST_TIMEOUT)
             .send()
             .await

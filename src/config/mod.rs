@@ -49,7 +49,10 @@ impl LoadedConfig {
 
 pub fn load(path: Option<PathBuf>) -> anyhow::Result<LoadedConfig> {
     let explicit_config = path.is_some();
-    let config_path = path.unwrap_or_else(get_config_path);
+    // Relative paths in the configuration resolve against the config file's directory, so
+    // that directory must be absolute; `core start` passes them to processes that run in
+    // other directories.
+    let config_path = std::path::absolute(path.unwrap_or_else(get_config_path))?;
     let runtime_path = runtime::runtime_path_for(&config_path);
     info!("Using config file at `{}`", config_path.display());
     info!("Using runtime config file at `{}`", runtime_path.display());
@@ -74,8 +77,8 @@ pub fn load(path: Option<PathBuf>) -> anyhow::Result<LoadedConfig> {
 
     if let Some(parent) = config_path.parent() {
         config.mihomo_api.resolve_relative_to(parent);
-        if let Some(ManageConfig::Direct(spec)) = &mut config.manage {
-            spec.paths.resolve_relative_to(&env::current_dir()?.join(parent))?;
+        if let Some(manage) = &mut config.manage {
+            manage.resolve_relative_to(parent)?;
         }
     }
 

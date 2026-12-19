@@ -151,6 +151,9 @@ updates.core_restart_timeout: Mihomo core upgrade timed out
 updates.core_restart_waiting: Mihomo core upgrade requested, waiting for service to restart...
 updates.up_to_date: up to date (%{current})
 
+service.paths_mismatch: Service paths differ from manage.*. Check the unit and the TUI configuration.
+service.paths_unknown: Could not determine the Mihomo paths from the service unit.
+
 profile.source.subscription_url: Subscription URL
 profile.source.local_file: Local file
 

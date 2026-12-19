@@ -1,3 +1,4 @@
+mod apply;
 mod launch;
 mod logs;
 mod state;
@@ -11,12 +12,14 @@ use self::state::{RunningCore, State};
 use super::{DirectConfig, DirectPaths};
 use crate::mihomo::process::{Executable, find_external};
 use crate::mihomo::{
-    BackendError, BinaryIdentity, CoreAction, CoreBackend, CoreStatus, DirectBackend,
+    BackendError, BinaryIdentity, CoreAction, CoreBackend, CoreSnapshot, CoreStatus, DirectBackend,
+    MihomoApiConfig,
 };
 
 #[derive(Clone)]
 pub struct Direct {
     config: DirectConfig,
+    api: MihomoApiConfig,
 }
 
 /// What the backend sees when an operation starts.
@@ -30,8 +33,8 @@ enum Presence {
 }
 
 impl DirectBackend for Direct {
-    fn new(config: DirectConfig) -> Self {
-        Self { config }
+    fn new(config: DirectConfig, api: MihomoApiConfig) -> Self {
+        Self { config, api }
     }
 
     fn trust(&self, identity: BinaryIdentity) -> Result<(), BackendError> {
@@ -41,9 +44,9 @@ impl DirectBackend for Direct {
 }
 
 impl CoreBackend for Direct {
-    fn run(&self, action: CoreAction) -> Result<CoreStatus, BackendError> {
+    fn run(&self, action: CoreAction) -> Result<CoreSnapshot, BackendError> {
         let state = State::open(DirectPaths::default())?;
-        self.run_locked(&state, action)
+        self.run_locked(&state, action).map(Into::into)
     }
 }
 

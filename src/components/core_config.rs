@@ -219,10 +219,9 @@ impl CoreConfigComponent {
             file.flush()?;
         }
         let filepath = file.path().to_owned();
-        let editor = resolve_editor();
         self.editor_state = EditorState::Editing(file);
 
-        Ok(Some(Action::SpawnExternalEditor { editor, args: Vec::new(), filepath }))
+        Ok(Some(Action::SpawnExternalEditor { editor: resolve_editor(), filepath }))
     }
 
     fn sync_core_config(&mut self) -> Result<()> {
@@ -309,7 +308,7 @@ impl CoreConfigComponent {
         ctx.loading.store(true, Ordering::Relaxed);
         tokio::task::Builder::new().name("core-action-trigger").spawn(async move {
             let result = match idx {
-                0 => ctx.api.reload_config().await,
+                0 => ctx.api.reload_config(None).await,
                 1 => ctx.api.restart().await,
                 2 => ctx.api.flush_fake_ip_cache().await,
                 3 => ctx.api.flush_dns_cache().await,

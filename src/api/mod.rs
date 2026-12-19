@@ -34,7 +34,10 @@ pub struct Api {
 
 impl Api {
     pub fn new(config: &Config) -> Result<Api> {
-        let endpoint = config.mihomo_api.clone();
+        Self::from_endpoint(config.mihomo_api.clone(), config.mihomo_secret.clone())
+    }
+
+    pub fn from_endpoint(endpoint: MihomoApiEndpoint, secret: Option<String>) -> Result<Self> {
         let api = match &endpoint {
             MihomoApiEndpoint::Http(url) => url.clone(),
             MihomoApiEndpoint::UnixSocket(_) | MihomoApiEndpoint::WindowsNamedPipe(_) => {
@@ -42,9 +45,9 @@ impl Api {
             }
         };
         let bearer_token = match &endpoint {
-            MihomoApiEndpoint::Http(_) => config.mihomo_secret.clone(),
+            MihomoApiEndpoint::Http(_) => secret,
             MihomoApiEndpoint::UnixSocket(_) | MihomoApiEndpoint::WindowsNamedPipe(_) => {
-                if config.mihomo_secret.is_some() {
+                if secret.is_some() {
                     debug!("mihomo-secret is ignored for IPC API transport");
                 }
                 None
