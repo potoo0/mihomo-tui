@@ -16,6 +16,24 @@ fn connection_col_index(title: &str) -> usize {
 }
 
 #[test]
+fn github_mirror_prefixes_are_parsed_with_the_config() {
+    for (prefix, valid) in [
+        ("https://mirror.example", true),
+        ("https://user:secret@mirror.example/proxy/", true),
+        ("http://mirror.example", false),
+        ("https://mirror.example/?key=value", false),
+        ("https://mirror.example/#fragment", false),
+    ] {
+        let yaml = format!("mihomo-api: http://localhost\ngithub-mirrors: ['{prefix}']");
+        let config = yaml_serde::from_str::<Config>(&yaml);
+        assert_eq!(config.is_ok(), valid, "{prefix}");
+        if let Ok(config) = config {
+            assert!(!format!("{:?}", config.github_mirrors).contains("secret"));
+        }
+    }
+}
+
+#[test]
 fn ui_language_is_optional_and_accepts_supported_languages() {
     for (settings, expected) in [
         ("", crate::i18n::Language::English),

@@ -63,6 +63,9 @@ pub mod triangle {
 
 #[allow(unused)]
 pub mod dot {
+    /// U+1F7E1 LARGE YELLOW CIRCLE
+    pub const YELLOW_LARGE: &str = "🟡";
+
     /// U+1F7E2 GREEN CIRCLE
     pub const GREEN_LARGE: &str = "🟢";
 

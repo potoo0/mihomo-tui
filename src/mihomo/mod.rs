@@ -23,6 +23,7 @@ impl From<&Config> for MihomoApiConfig {
 
 mod apply;
 mod direct;
+pub mod download;
 #[cfg(target_os = "linux")]
 mod file;
 mod paths;

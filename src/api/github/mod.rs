@@ -1,3 +1,5 @@
+pub mod mirror;
+
 use std::time::Duration;
 
 use anyhow::{Context, Result};

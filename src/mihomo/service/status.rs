@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use super::UnitName;
 use crate::mihomo::{MihomoPaths, PathMatches};
+use crate::ui::symbols::dot;
 
 /// What the system service backend sees when it looks at the configured unit.
 #[derive(Debug)]
@@ -70,7 +71,7 @@ impl fmt::Display for ServiceStatus {
             write!(f, "\nService paths match configuration: {matches}")?;
         }
         if let Some(warning) = self.paths_warning() {
-            write!(f, "\nWarning: {warning}")?;
+            write!(f, "\n{} {warning}", dot::YELLOW_LARGE)?;
         }
         Ok(())
     }

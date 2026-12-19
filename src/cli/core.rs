@@ -6,12 +6,24 @@ use clap::Subcommand;
 
 use crate::config;
 use crate::mihomo::{
-    BackendError, CoreAction, CoreManager, InstallOptions, Service, ServiceBackend,
+    BackendError, CoreAction, CoreManager, InstallOptions, Service, ServiceBackend, download,
 };
 use crate::utils::confirmation::confirm;
 
 #[derive(Debug, Subcommand)]
 pub(super) enum Command {
+    /// Download a Mihomo release without restarting it.
+    Download {
+        /// Exact GitHub release tag (defaults to the latest stable release).
+        #[arg(long)]
+        version: Option<String>,
+        /// Exact release asset name, for non-interactive selection.
+        #[arg(long)]
+        asset: Option<String>,
+        /// Destination binary path (defaults to manage.core-path).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
     /// Install or update a system service.
     Install {
         /// Allow replacing a unit whose ownership could not be confirmed.
@@ -33,6 +45,9 @@ pub(super) enum Command {
 impl Command {
     pub(super) async fn run(self, config_path: Option<PathBuf>) -> Result<()> {
         let config = config::load(config_path)?;
+        if let Self::Download { version, asset, output } = self {
+            return download::run(&config, version.as_deref(), asset.as_deref(), output).await;
+        }
         let manager = CoreManager::new(&config);
         tokio::task::spawn_blocking(move || self.manage(manager))
             .await
@@ -42,6 +57,7 @@ impl Command {
     fn manage(self, manager: Option<CoreManager>) -> Result<()> {
         let service = manager.as_ref().and_then(CoreManager::service);
         let action = match self {
+            Self::Download { .. } => unreachable!("handled asynchronously in run"),
             Self::Install { force } => {
                 let service = service.context("Core install requires manage.mode: service")?;
                 let force = force || confirm_overwrite(service)?;

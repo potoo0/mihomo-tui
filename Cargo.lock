@@ -2024,6 +2024,7 @@ dependencies = [
  "getrandom 0.4.3",
  "human-panic",
  "indexmap",
+ "indicatif",
  "json5",
  "libc",
  "memchr",
@@ -2889,12 +2890,14 @@ dependencies = [
  "sync_wrapper",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "tower",
  "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-streams",
  "web-sys",
 ]
 
@@ -3153,7 +3156,9 @@ version = "1.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "db894dc81dc2d26b41c4966e3e67ab2e0c21289912edd262012a07da9e4e0201"
 dependencies = [
+ "bytes",
  "flate2",
+ "futures-util",
  "http",
  "indicatif",
  "log",
@@ -3165,6 +3170,7 @@ dependencies = [
  "serde_json",
  "tar",
  "tempfile",
+ "tokio",
  "ureq",
  "urlencoding",
  "zip",
@@ -4494,6 +4500,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "wasm-streams"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d1ec4f6517c9e11ae630e200b2b65d193279042e28edd4a2cda233e46670bbb"
+dependencies = [
+ "futures-util",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

@@ -35,6 +35,11 @@ mihomo-api: http://127.0.0.1:9093
 # GitHub repository used to check mihomo core releases.
 mihomo-repo: MetaCubeX/mihomo
 
+# Optional HTTPS prefixes for core download. GitHub always participates.
+# github-mirrors:
+#   - https://update.hwdns.net/
+#   - https://gh-proxy.org/
+
 # Log file, Optional, write log only if exists, linux example: /tmp/mihomo-tui.log
 log-file: mihomo-tui.log
 

@@ -11,7 +11,7 @@ use serde::Deserialize;
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub struct MihomoPaths {
-    /// The Mihomo executable.
+    /// The Mihomo executable; `mihomo-tui core download` installs it here.
     pub core_path: PathBuf,
     /// The Mihomo data directory.
     pub data_dir: PathBuf,
@@ -64,7 +64,12 @@ impl MihomoPaths {
     }
 
     pub(super) fn check_files(&self) -> Result<()> {
-        ensure!(self.core_path.is_file(), "Mihomo executable {:?} is missing", self.core_path);
+        ensure!(
+            self.core_path.is_file(),
+            "Mihomo executable {:?} is missing; run `{} core download` first",
+            self.core_path,
+            env!("CARGO_PKG_NAME")
+        );
         ensure!(self.data_dir.is_dir(), "Mihomo data directory {:?} does not exist", self.data_dir);
         ensure!(
             self.config_path.is_file(),

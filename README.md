@@ -95,7 +95,7 @@ Usage: mihomo-tui [OPTIONS] [COMMAND]
 
 Commands:
   update  Update mihomo-tui
-  core    Manage the Mihomo Core selected in the TUI configuration (Linux)
+  core    Manage the local Mihomo Core
   help    Print this message or the help of the given subcommand(s)
 
 Options:

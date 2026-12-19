@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -19,6 +20,8 @@ pub struct Config {
     pub manage: Option<ManageConfig>,
     #[serde(default = "default_mihomo_repo")]
     pub mihomo_repo: String,
+    #[serde(default)]
+    pub github_mirrors: Vec<GithubMirror>,
 
     pub log_file: Option<String>,
 
@@ -64,6 +67,38 @@ impl ManageConfig {
             Self::Service(service) => &mut service.paths,
         };
         paths.resolve_relative_to(base)
+    }
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(try_from = "Url")]
+pub struct GithubMirror(Url);
+
+impl TryFrom<Url> for GithubMirror {
+    type Error = anyhow::Error;
+
+    fn try_from(url: Url) -> Result<Self> {
+        ensure!(
+            url.scheme() == "https" && url.query().is_none() && url.fragment().is_none(),
+            "github-mirrors must contain HTTPS prefixes without queries or fragments"
+        );
+        Ok(Self(url))
+    }
+}
+
+// Only print the origin to avoid exposing credentials from the mirror URL.
+impl fmt::Debug for GithubMirror {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("GithubMirror").field(&self.0.origin().ascii_serialization()).finish()
+    }
+}
+
+impl GithubMirror {
+    pub fn download_url(&self, origin: &Url) -> Url {
+        let mut url = self.0.clone();
+        let prefix = self.0.path().trim_end_matches('/');
+        url.set_path(&format!("{prefix}/{origin}"));
+        url
     }
 }
 

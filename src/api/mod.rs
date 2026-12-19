@@ -9,7 +9,7 @@ use url::Url;
 use crate::config::{Config, MihomoApiEndpoint};
 
 mod endpoints;
-mod github;
+pub mod github;
 #[cfg(all(test, feature = "local-api-test"))]
 mod local_api_tests;
 mod stream;
@@ -142,13 +142,13 @@ pub fn webpki_root_certificates() -> Result<Vec<reqwest::Certificate>> {
 }
 
 #[cfg(target_os = "android")]
-fn configure_tls_roots(builder: ClientBuilder) -> Result<ClientBuilder> {
+pub fn configure_tls_roots(builder: ClientBuilder) -> Result<ClientBuilder> {
     let roots = webpki_root_certificates()?;
 
     Ok(builder.tls_certs_only(roots))
 }
 
 #[cfg(not(target_os = "android"))]
-fn configure_tls_roots(builder: ClientBuilder) -> Result<ClientBuilder> {
+pub fn configure_tls_roots(builder: ClientBuilder) -> Result<ClientBuilder> {
     Ok(builder)
 }
