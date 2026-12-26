@@ -13,7 +13,9 @@ use ratatui::widgets::{Block, BorderType, Paragraph};
 use crate::app::action::Action;
 use crate::components::{Component, ComponentContext, HORIZ_STEP, PopupComponent, PopupId};
 use crate::config::runtime::runtime_path_for;
+#[cfg(core_manage)]
 use crate::config::{ManageConfig, get_project_dir};
+#[cfg(core_manage)]
 use crate::mihomo::DirectPaths;
 use crate::ui::layout::{abbreviate_home, popup_area, top_title_line};
 use crate::ui::scrollbar::Scroller;
@@ -342,6 +344,7 @@ fn build_files(ctx: &ComponentContext) -> Vec<(Line<'static>, String)> {
             .map_or_else(|_| path.to_owned(), |path| abbreviate_home(&path).into_owned());
         files.push((Line::raw("help.tui_log"), path));
     }
+    #[cfg(core_manage)]
     {
         let data = get_project_dir().data_local_dir().join("{profiles/,overrides/}");
         files.push((Line::raw("help.tui_management"), abbreviate_home(&data).into_owned()));
@@ -382,7 +385,7 @@ fn build_files(ctx: &ComponentContext) -> Vec<(Line<'static>, String)> {
     files
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, core_manage, target_os = "linux"))]
 #[test]
 fn management_files_follow_the_configured_mode() -> Result<()> {
     use std::sync::Arc;

@@ -7,7 +7,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, trace};
 
 use crate::api::Api;
-use crate::app::action::{Action, ManageAction};
+use crate::app::action::Action;
+#[cfg(core_manage)]
+use crate::app::action::ManageAction;
 use crate::components::{Component, ComponentContext, RootComponent};
 use crate::config::LoadedConfig;
 use crate::store::hub::StoreHub;
@@ -143,6 +145,7 @@ impl App {
                 crate::i18n::set_language(*language);
             }
             Action::SelfUpdate(restart) => self.handle_self_update(tui, *restart).await?,
+            #[cfg(core_manage)]
             Action::Manage(manage) => match manage {
                 ManageAction::RunService(operation) => {
                     tui.release_terminal()?;

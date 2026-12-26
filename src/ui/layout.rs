@@ -50,6 +50,7 @@ pub fn ellipsize(text: &str, width: usize) -> Cow<'_, str> {
     Cow::Owned(format!("{}…", &text[..end]))
 }
 
+#[cfg(any(core_manage, test))]
 pub fn ellipsize_start(text: &str, width: usize) -> Cow<'_, str> {
     if Span::raw(text).width() <= width {
         return Cow::Borrowed(text);

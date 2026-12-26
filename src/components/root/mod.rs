@@ -28,6 +28,7 @@ use crate::components::header::HeaderComponent;
 use crate::components::help::HelpComponent;
 use crate::components::language::LanguageComponent;
 use crate::components::logs::LogsComponent;
+#[cfg(core_manage)]
 use crate::components::manage::{ManageComponent, ManagePopupId};
 use crate::components::msg_box::MsgBoxComponent;
 use crate::components::overview::OverviewComponent;
@@ -107,6 +108,7 @@ impl RootComponent {
             ComponentId::Logs => Box::new(LogsComponent::new(&ctx)),
             ComponentId::Rules => Box::new(RulesComponent::new(&ctx)?),
             ComponentId::Config => Box::new(CoreConfigComponent::new(&ctx)),
+            #[cfg(core_manage)]
             ComponentId::Manage => Box::new(ManageComponent::new(&ctx)?),
             ComponentId::Filter => Box::new(FilterComponent::new(&ctx)),
             ComponentId::Popup(id) => self.create_popup(id, &ctx)?,
@@ -136,6 +138,7 @@ impl RootComponent {
             PopupId::ProxyProviderDetail => Box::new(ProxyProviderDetailComponent::new(ctx)?),
             PopupId::DnsQuery => Box::new(DnsQueryComponent::new(ctx)),
             PopupId::MsgBox => Box::new(MsgBoxComponent::default()),
+            #[cfg(core_manage)]
             PopupId::Manage(id) => id.create(ctx),
         })
     }
@@ -405,6 +408,7 @@ impl Component for RootComponent {
                 self.open_popup(PopupId::ConnectionBatchTerminate)?
             }
             Action::DnsQuery => self.open_popup(PopupId::DnsQuery)?,
+            #[cfg(core_manage)]
             Action::Manage(ref action) if let Some(id) = ManagePopupId::from_action(action) => {
                 self.open_popup(PopupId::Manage(id))?;
             }

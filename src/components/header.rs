@@ -258,7 +258,9 @@ fn tab_name(id: ComponentId, mode: TabNameMode) -> std::borrow::Cow<'static, str
         (ComponentId::Logs, TabNameMode::Short) => "tabs.short.logs",
         (ComponentId::Rules, TabNameMode::Short) => "tabs.short.rules",
         (ComponentId::Config, TabNameMode::Short) => "tabs.short.config",
+        #[cfg(core_manage)]
         (ComponentId::Manage, TabNameMode::Full) => "tabs.manage",
+        #[cfg(core_manage)]
         (ComponentId::Manage, TabNameMode::Short) => "tabs.short.manage",
         _ => return std::borrow::Cow::Borrowed(id.full_name()),
     };

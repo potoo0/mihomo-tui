@@ -5,8 +5,10 @@ use clap::{CommandFactory, FromArgMatches, Parser, ValueHint};
 
 use crate::config::get_config_path;
 use crate::config::runtime::runtime_path_for;
+#[cfg(core_manage)]
 use crate::mihomo::BackendError;
 
+#[cfg(core_manage)]
 mod core;
 mod tui;
 mod update;
@@ -15,6 +17,7 @@ mod update;
 enum Command {
     #[command(about = concat!("Update ", env!("CARGO_PKG_NAME")))]
     Update,
+    #[cfg(core_manage)]
     /// Manage the local Mihomo Core
     Core {
         #[command(subcommand)]
@@ -69,10 +72,12 @@ pub async fn run() -> anyhow::Result<ExitCode> {
     let result = match args.command {
         None => tui::run(args.tui).await,
         Some(Command::Update) => update::run(args.tui).await,
+        #[cfg(core_manage)]
         Some(Command::Core { action }) => action.run(args.tui.config).await,
     };
     match result {
         Ok(()) => Ok(ExitCode::SUCCESS),
+        #[cfg(core_manage)]
         Err(error) if matches!(error.downcast_ref(), Some(BackendError::Cancelled)) => {
             Ok(ExitCode::from(130))
         }
@@ -138,6 +143,7 @@ mod tests {
         }
     }
 
+    #[cfg(core_manage)]
     #[test]
     fn core_install_accepts_an_optional_force_flag() {
         for (arguments, expected) in [

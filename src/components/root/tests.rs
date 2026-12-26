@@ -42,6 +42,7 @@ fn popup_factory_matches_requested_id() {
     // `PopupId::iter()` yields one placeholder `Manage(_)` (strum fills the nested variant with
     // `Default::default()`), so swap it for every `ManagePopupId`.
     let ids = PopupId::iter();
+    #[cfg(core_manage)]
     let ids = ids
         .filter(|id| !matches!(id, PopupId::Manage(_)))
         .chain(ManagePopupId::iter().map(PopupId::Manage));

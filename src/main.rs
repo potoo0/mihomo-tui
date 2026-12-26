@@ -7,6 +7,7 @@ mod components;
 mod config;
 mod i18n;
 mod logging;
+#[cfg(core_manage)]
 mod mihomo;
 mod models;
 mod panic;

@@ -1,3 +1,4 @@
+#[cfg(core_manage)]
 pub mod mirror;
 
 use std::time::Duration;

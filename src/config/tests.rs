@@ -15,6 +15,7 @@ fn connection_col_index(title: &str) -> usize {
         .unwrap_or_else(|| panic!("connection column {title:?} should exist"))
 }
 
+#[cfg(core_manage)]
 #[test]
 fn github_mirror_prefixes_are_parsed_with_the_config() {
     for (prefix, valid) in [
@@ -109,6 +110,7 @@ log-level: "info"
     drop(cfg_path);
 }
 
+#[cfg(core_manage)]
 #[test]
 fn direct_management_keeps_its_flat_shape() {
     let manage: ManageConfig = yaml_serde::from_str(
@@ -126,6 +128,7 @@ log-max-archives: 3",
     assert_eq!(direct.log_max_archives, 3);
 }
 
+#[cfg(core_manage)]
 fn service_config(settings: &str) -> String {
     format!(
         "mihomo-api: http://127.0.0.1:9090
@@ -139,6 +142,7 @@ manage:
     )
 }
 
+#[cfg(core_manage)]
 #[test]
 fn load_resolves_service_paths_and_options() {
     let cfg_path = TempFile::new(temp_config_path());
@@ -160,6 +164,7 @@ fn load_resolves_service_paths_and_options() {
     }
 }
 
+#[cfg(core_manage)]
 #[test]
 fn invalid_service_unit_names_are_rejected() {
     let cfg_path = TempFile::new(temp_config_path());
@@ -1073,7 +1078,9 @@ fn test_config_ui_startup_tab_accepts_tab_display_names() {
         ("Logs", ComponentId::Logs),
         ("Rules", ComponentId::Rules),
         ("Config", ComponentId::Config),
+        #[cfg(core_manage)]
         ("Manage", ComponentId::Manage),
+        #[cfg(core_manage)]
         ("Mng", ComponentId::Manage),
         ("LOGS", ComponentId::Logs),
         ("View", ComponentId::Overview),
@@ -1101,6 +1108,10 @@ ui:
 #[test]
 fn test_config_ui_startup_tab_rejects_non_tab_values() {
     for startup_tab in [
+        #[cfg(not(core_manage))]
+        "Manage",
+        #[cfg(not(core_manage))]
+        "Mng",
         "filter",
         "Help",
         "nope",

@@ -1,8 +1,10 @@
+#[cfg(core_manage)]
 mod manage;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(core_manage)]
 pub use manage::{CoreOperation, ManageAction, OperationResult};
 
 use crate::app::message::{AppMessage, MsgBoxRequest};
@@ -66,6 +68,7 @@ pub enum Action {
     ProxyProviderDetail(String),
     DnsQuery,
     DnsQueryResultReady,
+    #[cfg(core_manage)]
     Manage(ManageAction),
 }
 

@@ -9,6 +9,7 @@ mod help;
 mod id;
 mod language;
 mod logs;
+#[cfg(core_manage)]
 mod manage;
 mod msg_box;
 mod overview;

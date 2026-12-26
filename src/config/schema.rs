@@ -1,13 +1,16 @@
 use std::collections::BTreeMap;
+#[cfg(core_manage)]
 use std::fmt;
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
+#[cfg(core_manage)]
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::i18n::Language;
+#[cfg(core_manage)]
 use crate::mihomo::{DirectConfig, MihomoPaths, ServiceConfig};
 use crate::models::sort::{ProxySortField, SortDir};
 
@@ -17,9 +20,11 @@ pub struct Config {
     pub mihomo_api: MihomoApiEndpoint,
     pub mihomo_secret: Option<String>,
     pub mihomo_config_schema: Option<String>,
+    #[cfg(core_manage)]
     pub manage: Option<ManageConfig>,
     #[serde(default = "default_mihomo_repo")]
     pub mihomo_repo: String,
+    #[cfg(core_manage)]
     #[serde(default)]
     pub github_mirrors: Vec<GithubMirror>,
 
@@ -46,6 +51,7 @@ pub struct Config {
     pub buffer: BufferConfig,
 }
 
+#[cfg(core_manage)]
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "mode", rename_all = "kebab-case")]
 pub enum ManageConfig {
@@ -53,6 +59,7 @@ pub enum ManageConfig {
     Service(ServiceConfig),
 }
 
+#[cfg(core_manage)]
 impl ManageConfig {
     pub fn paths(&self) -> &MihomoPaths {
         match self {
@@ -70,10 +77,12 @@ impl ManageConfig {
     }
 }
 
+#[cfg(core_manage)]
 #[derive(Clone, Deserialize)]
 #[serde(try_from = "Url")]
 pub struct GithubMirror(Url);
 
+#[cfg(core_manage)]
 impl TryFrom<Url> for GithubMirror {
     type Error = anyhow::Error;
 
@@ -87,12 +96,14 @@ impl TryFrom<Url> for GithubMirror {
 }
 
 // Only print the origin to avoid exposing credentials from the mirror URL.
+#[cfg(core_manage)]
 impl fmt::Debug for GithubMirror {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("GithubMirror").field(&self.0.origin().ascii_serialization()).finish()
     }
 }
 
+#[cfg(core_manage)]
 impl GithubMirror {
     pub fn download_url(&self, origin: &Url) -> Url {
         let mut url = self.0.clone();
