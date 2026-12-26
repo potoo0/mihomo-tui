@@ -1,17 +1,14 @@
+use std::env;
 use std::ffi::OsString;
-use std::{env, thread};
 
 use anyhow::{Context, Result, anyhow};
 
 use super::TuiOptions;
 use crate::version_update::{self, RestartOutcome};
 
-pub(super) fn run(options: TuiOptions) -> Result<()> {
+pub(super) async fn run(options: TuiOptions) -> Result<()> {
     let exe_path = env::current_exe().context("get current exe path")?;
-    match thread::spawn(version_update::update_app)
-        .join()
-        .map_err(|_| anyhow!("TUI upgrade thread panicked"))?
-    {
+    match version_update::update_app().await {
         Ok(self_update::VersionStatus::UpToDate(version)) => {
             println!("TUI is already up to date ({version}).");
         }

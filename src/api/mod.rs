@@ -141,14 +141,13 @@ pub fn webpki_root_certificates() -> Result<Vec<reqwest::Certificate>> {
         .context("Fail to load WebPKI root certificates")
 }
 
-#[cfg(target_os = "android")]
 pub fn configure_tls_roots(builder: ClientBuilder) -> Result<ClientBuilder> {
-    let roots = webpki_root_certificates()?;
+    cfg_select! {
+        target_os = "android" => {
+            let roots = webpki_root_certificates()?;
 
-    Ok(builder.tls_certs_only(roots))
-}
-
-#[cfg(not(target_os = "android"))]
-pub fn configure_tls_roots(builder: ClientBuilder) -> Result<ClientBuilder> {
-    Ok(builder)
+            Ok(builder.tls_certs_only(roots))
+        }
+        _ => Ok(builder),
+    }
 }

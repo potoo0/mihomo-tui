@@ -1,4 +1,4 @@
-use std::{env, thread};
+use std::env;
 
 use anyhow::{Context, Result, anyhow};
 use tracing::{error, info};
@@ -10,14 +10,11 @@ use crate::ui::terminal::Tui;
 use crate::version_update::{self, RestartOutcome};
 
 impl App {
-    pub(super) fn handle_self_update(&mut self, tui: &mut Tui, restart: bool) -> Result<()> {
+    pub(super) async fn handle_self_update(&mut self, tui: &mut Tui, restart: bool) -> Result<()> {
         let exe_path = env::current_exe().context("get current exe path")?;
         tui.exit()?;
 
-        let action = match thread::spawn(version_update::update_app)
-            .join()
-            .map_err(|_| anyhow!("TUI upgrade thread panicked"))?
-        {
+        let action = match version_update::update_app().await {
             Ok(self_update::VersionStatus::UpToDate(version)) => Action::Info(
                 AppMessage::from((
                     "actions.update_app",

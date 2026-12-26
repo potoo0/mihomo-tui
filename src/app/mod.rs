@@ -142,7 +142,7 @@ impl App {
             Action::LanguageChanged(language) => {
                 crate::i18n::set_language(*language);
             }
-            Action::SelfUpdate(restart) => self.handle_self_update(tui, *restart)?,
+            Action::SelfUpdate(restart) => self.handle_self_update(tui, *restart).await?,
             Action::Manage(manage) => match manage {
                 ManageAction::RunService(operation) => {
                     tui.release_terminal()?;

@@ -149,7 +149,7 @@ pub fn parse_version_status(current: &str, latest_tag: &str) -> Result<VersionSt
     }
 }
 
-pub fn update_app() -> Result<self_update::VersionStatus> {
+pub async fn update_app() -> Result<self_update::VersionStatus> {
     let (owner, repo) = github_owner_repo(env!("CARGO_PKG_REPOSITORY"))
         .ok_or_else(|| anyhow!("repository URL is not a GitHub repository"))?;
 
@@ -168,17 +168,17 @@ pub fn update_app() -> Result<self_update::VersionStatus> {
 
     #[cfg(target_os = "android")]
     {
-        let client = self_update::reqwest::blocking::Client::builder()
-            .tls_certs_only(crate::api::webpki_root_certificates()?)
+        let client = crate::api::configure_tls_roots(reqwest::Client::builder())?
             .build()
             .context("failed to build Android self-update client")?;
-        updater.reqwest_client(client);
+        updater.reqwest_async_client(client);
     }
 
     updater
-        .build()
+        .build_async()
         .context("failed to configure self updater")?
-        .update()
+        .update_async()
+        .await
         .context("failed to upgrade TUI")
 }
 
@@ -232,7 +232,10 @@ pub fn github_owner_repo(repository: &str) -> Option<(&str, &str)> {
 }
 
 fn binary_name_in_archive() -> &'static str {
-    if cfg!(windows) { "mihomo-tui.exe" } else { "mihomo-tui" }
+    cfg_select! {
+        windows => "mihomo-tui.exe",
+        _ => "mihomo-tui",
+    }
 }
 
 pub fn release_asset_target() -> &'static str {

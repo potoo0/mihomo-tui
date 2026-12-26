@@ -68,7 +68,7 @@ pub async fn run() -> anyhow::Result<ExitCode> {
     let args = parse()?.normalize_legacy_update();
     let result = match args.command {
         None => tui::run(args.tui).await,
-        Some(Command::Update) => update::run(args.tui),
+        Some(Command::Update) => update::run(args.tui).await,
         Some(Command::Core { action }) => action.run(args.tui.config).await,
     };
     match result {
