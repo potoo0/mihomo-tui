@@ -4,6 +4,8 @@
 .specstory/
 
 /target
+/.config/config.schema.json
+/.config/config.android.schema.json
 
 # Generated media assets are distributed through GitHub Releases.
 /docs/demo/*.gif

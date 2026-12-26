@@ -1,3 +1,5 @@
+# yaml-language-server: $schema=./config.schema.json
+
 # Mihomo external controller, Required.
 # Supported values:
 #   HTTP API: http://127.0.0.1:9093
@@ -89,10 +91,10 @@ ui:
     sort: { field: "DownRate", dir: "desc" }
   proxy-detail:
     card-width: 25
-    sort: { field: "Latency", dir: "asc" }
+    sort: { field: "latency", dir: "asc" }
   proxy-provider-detail:
     card-width: 25
-    sort: { field: "Latency", dir: "asc" }
+    sort: { field: "latency", dir: "asc" }
 
 # Default proxy settings.
 proxy-setting:

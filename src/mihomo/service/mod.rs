@@ -22,6 +22,7 @@ cfg_select! {
 ///
 /// The paths are flattened into the same keys as [`super::DirectConfig`], so `manage.*` keeps
 /// one shape for every mode.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct ServiceConfig {

@@ -8,7 +8,7 @@ pub mod confirmation;
 #[cfg_attr(not(core_manage), allow(dead_code))]
 pub mod editor;
 pub mod filter;
-#[cfg(target_os = "linux")]
+#[cfg(all(core_manage, target_os = "linux"))]
 pub mod go_build_info;
 #[cfg(core_manage)]
 pub mod id;

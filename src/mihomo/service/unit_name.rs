@@ -6,9 +6,19 @@ use serde::Deserialize;
 const MAX_LEN: usize = 255;
 
 /// A concrete systemd service name, including the `.service` suffix.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(inline, !try_from))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(try_from = "String")]
-pub struct UnitName(String);
+pub struct UnitName(
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            length(max = MAX_LEN),
+            regex(pattern = r"^[a-zA-Z0-9_][a-zA-Z0-9_.:-]*(@[a-zA-Z0-9_@.:-]+)?\.service$")
+        )
+    )]
+    String,
+);
 
 impl TryFrom<String> for UnitName {
     type Error = Error;

@@ -152,7 +152,7 @@ impl ConnectionsUiConfig {
         items.iter().find(|(_, title)| title.eq_ignore_ascii_case(name)).map(|(idx, _)| *idx)
     }
 
-    fn sortable_connection_cols() -> Vec<(usize, &'static str)> {
+    pub fn sortable_connection_cols() -> Vec<(usize, &'static str)> {
         CONNECTION_COLS
             .iter()
             .enumerate()
@@ -162,7 +162,7 @@ impl ConnectionsUiConfig {
             .collect::<Vec<_>>()
     }
 
-    fn configurable_connection_cols() -> Vec<(usize, &'static str)> {
+    pub fn configurable_connection_cols() -> Vec<(usize, &'static str)> {
         CONNECTION_COLS
             .iter()
             .enumerate()

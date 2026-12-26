@@ -56,6 +56,15 @@ fn ui_language_is_optional_and_accepts_supported_languages() {
 }
 
 #[test]
+fn default_config_points_at_the_release_schema() {
+    let directive = DEFAULT_CONFIG
+        .lines()
+        .find(|line| line.contains("yaml-language-server"))
+        .expect("the default config should carry a schema directive");
+    assert_eq!(directive, const_format::concatcp!("# yaml-language-server: $schema=", SCHEMA_URL));
+}
+
+#[test]
 fn test_config_default() {
     let default_config: Config = yaml_serde::from_str(DEFAULT_CONFIG).unwrap();
 

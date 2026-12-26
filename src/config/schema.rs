@@ -9,25 +9,37 @@ use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+#[cfg(feature = "schema")]
+use super::json_schema;
 use crate::i18n::Language;
 #[cfg(core_manage)]
 use crate::mihomo::{DirectConfig, MihomoPaths, ServiceConfig};
 use crate::models::sort::{ProxySortField, SortDir};
 
+/// Mihomo TUI configuration.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct Config {
+    #[cfg_attr(feature = "schema", schemars(schema_with = "json_schema::endpoint"))]
     pub mihomo_api: MihomoApiEndpoint,
+    /// Secret for HTTP and HTTPS connections.
     pub mihomo_secret: Option<String>,
+    /// Path to the JSON schema used by the Core configuration editor.
     pub mihomo_config_schema: Option<String>,
+    /// Local Core management settings. Unavailable on Android.
     #[cfg(core_manage)]
     pub manage: Option<ManageConfig>,
+    /// GitHub repository used to check for Mihomo releases.
     #[serde(default = "default_mihomo_repo")]
     pub mihomo_repo: String,
+    /// HTTPS prefixes for Core downloads. Unavailable on Android.
     #[cfg(core_manage)]
     #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(schema_with = "json_schema::mirrors"))]
     pub github_mirrors: Vec<GithubMirror>,
 
+    /// Path to the TUI log file.
     pub log_file: Option<String>,
 
     /// Log filtering directives compatible with `tracing_subscriber::EnvFilter`.
@@ -52,6 +64,7 @@ pub struct Config {
 }
 
 #[cfg(core_manage)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "mode", rename_all = "kebab-case")]
 pub enum ManageConfig {
@@ -130,13 +143,17 @@ impl MihomoApiEndpoint {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct UiConfig {
     /// UI language; stable identifiers remain English.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(default, schema_with = "json_schema::language"))]
     pub language: Option<Language>,
+    /// Initial tab, Overview when unset. Full names and abbreviations are case-insensitive.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(default, schema_with = "json_schema::startup_tab"))]
     pub startup_tab: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub connections: Option<ConnectionsUiConfig>,
@@ -146,37 +163,50 @@ pub struct UiConfig {
     pub proxy_provider_detail: Option<ProxyDetailUiConfig>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct ConnectionsUiConfig {
+    /// Connection columns in display order. Names are case-insensitive.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(default, schema_with = "json_schema::columns"))]
     pub columns: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<ConnectionsSortConfig>,
+    /// Fixed widths keyed by connection column name.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(default, schema_with = "json_schema::column_widths"))]
     pub column_widths: Option<BTreeMap<String, NonZeroU16>>,
+    /// Display names keyed by source IP address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_ip_alias: Option<BTreeMap<String, String>>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct ConnectionsSortConfig {
+    /// Sortable connection column name.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "json_schema::sort_field"))]
     pub field: String,
 
     #[serde(default)]
     pub dir: SortDir,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct ProxyDetailUiConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<ProxySortConfig>,
+    /// Minimum card width in terminal columns.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(range(min = crate::components::MIN_CARD_WIDTH)))]
     pub card_width: Option<u16>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct ProxySortConfig {
@@ -186,12 +216,23 @@ pub struct ProxySortConfig {
     pub dir: SortDir,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case", default)]
 pub struct ProxySetting {
+    /// HTTP or HTTPS URL for latency tests.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = "^https?://")))]
     pub test_url: String,
+    /// Latency test timeout in milliseconds.
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 60000)))]
     pub test_timeout: NonZeroUsize,
+    /// Medium and high thresholds in milliseconds. The first must be smaller.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "String", regex(pattern = r"^\s*0*[1-9][0-9]*\s*,\s*0*[1-9][0-9]*\s*$"))
+    )]
     pub latency_threshold: LatencyThreshold,
+    /// Terminate related connections after switching a proxy.
     pub auto_terminate_connections: bool,
 }
 
@@ -207,6 +248,7 @@ impl LatencyThreshold {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema, Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "kebab-case", default)]
 pub struct BufferConfig {
@@ -215,6 +257,7 @@ pub struct BufferConfig {
     pub logs: NonZeroUsize,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema, Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "kebab-case", default)]
 pub struct OverviewBufferConfig {

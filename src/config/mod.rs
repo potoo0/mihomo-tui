@@ -1,4 +1,6 @@
 mod deserialize;
+#[cfg(feature = "schema")]
+mod json_schema;
 pub mod runtime;
 mod schema;
 #[cfg(test)]
@@ -17,7 +19,25 @@ use tracing::info;
 
 use crate::utils::atomic_file;
 
-static DEFAULT_CONFIG: &str = include_str!("../../.config/config.yaml");
+// The repository uses a local schema. Installed configs follow the matching release.
+pub const SCHEMA_FILE: &str = cfg_select! {
+    core_manage => "config.schema.json",
+    _ => "config.android.schema.json",
+};
+
+const SCHEMA_URL: &str = const_format::concatcp!(
+    env!("CARGO_PKG_REPOSITORY"),
+    "/releases/download/v",
+    env!("CARGO_PKG_VERSION"),
+    "/",
+    SCHEMA_FILE
+);
+
+static DEFAULT_CONFIG: &str = const_format::str_replace!(
+    include_str!("../../.config/config.yaml"),
+    "./config.schema.json",
+    SCHEMA_URL
+);
 pub static PROJECT_NAME: LazyLock<&'static str> = LazyLock::new(|| {
     let s = env!("CARGO_CRATE_NAME").replace('-', "_").to_ascii_uppercase();
     Box::leak(s.into_boxed_str())

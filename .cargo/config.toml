@@ -1,4 +1,7 @@
 [alias]
+# `SCHEMA_TARGET_OS=android cargo schema` generates the Android schema on the host by building
+# the whole crate without `core_manage` (ignored in release builds); only use it with this alias.
+schema = ["run", "--bin", "schema", "--features", "schema"]
 clippy-strict = ["clippy", "--locked", "--all-targets", "--all-features", "--", "-D", "warnings"]
 # Stable rustfmt only applies unstable options passed through command-line config.
 fmt-style = [

@@ -8,6 +8,7 @@ use serde::Deserialize;
 ///
 /// Configuration loading and command-line parsing resolve `.` and `..` lexically before
 /// following symlinks. For example, `/opt/link/../config.yaml` means `/opt/config.yaml`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub struct MihomoPaths {

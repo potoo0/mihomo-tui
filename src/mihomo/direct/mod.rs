@@ -16,6 +16,7 @@ cfg_select! {
 }
 
 /// A Mihomo installation run directly by the current user.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct DirectConfig {

@@ -61,6 +61,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Run tests
         run: cargo test --locked
+      - name: Generate the configuration schemas
+        run: |
+          cargo schema --locked
+          SCHEMA_TARGET_OS=android cargo schema --locked
+      - name: Validate the default configuration against the schemas
+        run: |
+          pip install 'check-jsonschema>=0.40.0'
+          check-jsonschema --schemafile .config/config.schema.json .config/config.yaml
+          check-jsonschema --schemafile .config/config.android.schema.json .config/config.yaml
 
   test-windows:
     name: Run Tests (Windows)

@@ -10,8 +10,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  schema:
+    if: ${{ github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the release tag against Cargo.toml
+        shell: python
+        run: |
+          import os, tomllib
+          with open("Cargo.toml", "rb") as manifest:
+              expected = "v" + tomllib.load(manifest)["package"]["version"]
+          if os.environ["TAG"] != expected:
+              raise SystemExit(f"Expected release tag {expected}, got {os.environ['TAG']}")
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Generate the configuration schemas
+        run: |
+          cargo schema --locked
+          SCHEMA_TARGET_OS=android cargo schema --locked
+      - name: Publish the configuration schemas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" .config/config.schema.json .config/config.android.schema.json
+
   release:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) }}
+    needs: schema
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.schema.result == 'success') }}
     strategy:
       matrix:
         platform:

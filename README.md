@@ -153,80 +153,19 @@ override this setting for the current launch. `mihomo-tui --runtime-config` is
 equivalent to `mihomo-tui --runtime-config true`. When the argument is omitted,
 the main configuration's `runtime-config` value is used.
 
-The following is a sample config.yaml file:
+A minimal config.yaml follows. The schema line lets your editor validate the file,
+describe every key, and complete the ones left out here:
 
 ```yaml
-# Mihomo external controller, Required.
-# Supported values:
-#   HTTP API: http://127.0.0.1:9093
-#   Unix socket: prefix the path with `unix:`.
-#     Relative paths are resolved from the mihomo-tui config directory.
-#     Examples: unix:/run/mihomo/mihomo.sock, unix:mihomo.sock
-#   Windows named pipe: wrap the path in single quotes, e.g. '\\.\pipe\mihomo'
+# yaml-language-server: $schema=https://github.com/potoo0/mihomo-tui/releases/latest/download/config.schema.json
 mihomo-api: http://127.0.0.1:9093
 
-# Mihomo external controller secret, Optional
-#mihomo-secret:
-
-# Path to mihomo config JSON schema file, Optional, default is builtin core-config.schema.json
-#mihomo-config-schema:
-
-# Log file, Optional, write log only if exists
-log-file: /tmp/mihomo-tui.log
-
-# Log level(silent/trace/debug/info/warning/error), Optional, default is error.
-# Examples:
-#   error
-#   info,mihomo_tui=debug
-#   info,mihomo_tui=trace,mihomo_tui::app=debug
+# Log filtering directives, as in RUST_LOG; defaults to error.
 log-level: error
 
-# Load and save runtime UI/proxy settings in the sidecar file, default is true.
-runtime-config: true
-
-# UI settings, Optional
-# language:
-#   - interface language: en | zh-CN, default is en.
-#   - saved runtime language takes precedence when runtime-config is enabled.
-# startup-tab:
-#   - initial tab on launch; matching is case-insensitive.
-#   - accepts full tab names and the short names used in compact headers.
-#   - full names: Overview, Connections, Proxies, Rules, Logs, Config, Manage
-#   - default: Overview
-# connections.columns:
-#   - ordered list of Connections column titles, case-insensitive.
-#     Allowed values: Host, Rule, Chains, DownRate, UpRate, DownTotal, UpTotal, SourceIP, Type, Process, SniffHost, ConnectTime, SourcePort, Dest, Inbound
-#   - sort is ignored when sort.field is not included in columns.
-# connections.sort:
-#   - field must match a sortable Connections column title, case-insensitive.
-#     Allowed values: Host, Rule, Chains, DownRate, UpRate, DownTotal, UpTotal, SourceIP, Type, Process, SniffHost, ConnectTime, SourcePort, Dest, Inbound
-#   - dir: asc | desc, default is desc
-# connections.column-widths:
-#   - optional fixed widths keyed by Connections column title, case-insensitive.
-#   - example: { Host: 28, Process: 14 }
-# proxy-detail.sort:
-#   - field currently supports: latency, name
-#   - dir: asc | desc, default is asc
-ui:
-  language: en
-  startup-tab: "Proxies"
-  connections:
-    columns: ["Host", "Rule", "Chains", "DownRate", "UpRate", "DownTotal", "UpTotal", "SourceIP"]
-    sort: { field: "DownRate", dir: "desc" }
-  proxy-detail:
-    sort: { field: "Latency", dir: "asc" }
-  proxy-provider-detail:
-    sort: { field: "Latency", dir: "asc" }
-
-# Default proxy settings.
 proxy-setting:
-  test-url: https://www.gstatic.com/generate_204
-  test-timeout: 5000
   # `medium,high` latency thresholds in milliseconds.
   latency-threshold: "500,1000"
-  # Terminate related connections after switching a proxy.
-  auto-terminate-connections: true
-
 ```
 
 `mihomo-api` accepts one of three scalar forms:

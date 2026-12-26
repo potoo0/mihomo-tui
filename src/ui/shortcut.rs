@@ -275,8 +275,7 @@ fn translate_label(key: &str) -> Cow<'_, str> {
 ///
 /// The index is validated at compile time (bounds, ASCII).
 ///
-/// ```
-/// # use crate::shortcut;
+/// ```text
 /// shortcut!("refresh", 0); // en: `refresh` with `r` highlighted; zh: `r 筛选`
 /// shortcut!("dns", 1); // en: `dns` with `n` highlighted; zh: `n DNS 查询`
 /// ```

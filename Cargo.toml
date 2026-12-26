@@ -4,12 +4,19 @@ version = "0.6.1"
 repository = "https://github.com/potoo0/mihomo-tui"
 edition = "2024"
 build = "build.rs"
+default-run = "mihomo-tui"
+
+[[bin]]
+name = "schema"
+path = "src/bin/schema.rs"
+required-features = ["schema"]
 
 [workspace]
 members = ["crates/editable-fields-derive"]
 
 [features]
 local-api-test = []
+schema = ["dep:schemars"]
 tokio-console = ["dep:console-subscriber"]
 
 [dependencies]
@@ -41,6 +48,7 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 ringbuffer = "0.16.0"
 rust-i18n = "4.2"
 self_update = { version = "1.3.3", default-features = false, features = ["github", "async", "progress-bar", "rustls", "compression-tar-gz", "compression-zip-deflate"] }
+schemars = { version = "1", optional = true }
 semver = "1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["preserve_order"] }
