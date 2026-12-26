@@ -2,6 +2,7 @@
 
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -96,18 +97,18 @@ impl ApplyProfile {
     }
 }
 
-/// Validate the candidate before replacing the live configuration.
-pub fn validate(paths: &MihomoPaths, executable: &Path, yaml: &str) -> Result<()> {
-    let candidate =
-        Builder::new().prefix(".mihomo-validate-").tempfile().context("Create validation file")?;
-    fs::write(candidate.path(), yaml).context("Write validation file")?;
+/// Runs Mihomo's `-t` check in a private scratch home before replacing the live configuration.
+/// A check that does not finish within `VALIDATION_TIMEOUT` is killed.
+pub fn validate(_paths: &MihomoPaths, executable: &Path, yaml: &str) -> Result<()> {
+    let home = Builder::new()
+        .prefix("mihomo-validate-")
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir()
+        .context("Create validation directory")?;
+    let candidate = home.path().join("config.yaml");
+    fs::write(&candidate, yaml).context("Write validation file")?;
     let mut command = Command::new(executable);
-    command
-        .current_dir(&paths.data_dir)
-        .args(["-t", "-d"])
-        .arg(&paths.data_dir)
-        .arg("-f")
-        .arg(candidate.path());
+    command.current_dir(home.path()).args(["-t", "-d"]).arg(home.path()).arg("-f").arg(&candidate);
     run_validation(command, VALIDATION_TIMEOUT)
 }
 

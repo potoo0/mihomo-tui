@@ -269,6 +269,7 @@ impl SubTabComponent for RuleProvidersComponent {
 
     fn update(&mut self, action: Action) -> Result<Option<Action>> {
         match action {
+            Action::CoreStateChanged => self.load_rule_providers()?,
             Action::Tick => {
                 if self.filter_pattern_changed {
                     debug!("handle Action::Tick, recompute rule providers view");

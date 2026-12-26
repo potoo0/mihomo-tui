@@ -4,12 +4,13 @@ use std::time::Duration;
 
 use const_format::concatcp;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::Stylize;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Tabs;
 use ratatui::{Frame, symbols};
+use tokio::sync::{Notify, mpsc};
 use tokio::task::JoinHandle;
-use tracing::{error, info, warn};
+use tracing::warn;
 
 use crate::api::Api;
 use crate::app::action::Action;
@@ -25,6 +26,8 @@ const TAB_PADDING_WIDTH: u16 = 2;
 const TAB_DIVIDER_WIDTH: u16 = 1;
 
 const RELEASE_CHECK_INTERVAL: Duration = Duration::from_hours(12);
+/// Shorter than systemd's `RestartSec`, so a Core that restarts on its own is noticed.
+const CORE_PROBE_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum TabNameMode {
@@ -32,17 +35,41 @@ enum TabNameMode {
     Short,
 }
 
+/// What the header knows about the Core version.
+#[derive(Clone, Debug, Default, PartialEq)]
+enum CoreVersion {
+    #[default]
+    Unknown,
+    /// The last request failed, so the Core is shown as offline instead of merely unknown.
+    Offline,
+    Known(String),
+}
+
+impl From<CoreVersion> for Span<'static> {
+    /// The version, or a red status explaining why it is unknown.
+    fn from(version: CoreVersion) -> Self {
+        match version {
+            CoreVersion::Known(version) => version.blue(),
+            CoreVersion::Offline => rust_i18n::t!("status.offline").red(),
+            CoreVersion::Unknown => "-".blue(),
+        }
+    }
+}
+
 pub struct HeaderComponent {
     api: Arc<Api>,
     config: Arc<Config>,
     render_requester: RenderRequester,
+    actions: mpsc::UnboundedSender<Action>,
 
     selected: usize,
 
-    version: Arc<Mutex<Option<String>>>,
+    version: Arc<Mutex<CoreVersion>>,
     update_state: SharedVersionUpdateState,
-    refresh_task: Option<JoinHandle<()>>,
+    /// Wakes the release checker for a check on demand.
+    refresh: Arc<Notify>,
     release_checker: Option<JoinHandle<()>>,
+    core_prober: Option<JoinHandle<()>>,
 }
 
 impl HeaderComponent {
@@ -51,12 +78,14 @@ impl HeaderComponent {
             api: Arc::clone(&ctx.api),
             config: Arc::clone(&ctx.config),
             render_requester: ctx.render.clone(),
+            actions: ctx.actions.clone(),
 
             selected: Self::component_index(ComponentId::default()),
             version: Default::default(),
             update_state,
-            refresh_task: None,
+            refresh: Arc::new(Notify::new()),
             release_checker: None,
+            core_prober: None,
         }
     }
 
@@ -64,46 +93,68 @@ impl HeaderComponent {
         TABS.iter().position(|c| *c == id).unwrap_or(0)
     }
 
-    fn load_version(&mut self, api: Arc<Api>) -> anyhow::Result<()> {
-        info!("Loading version");
-        let version = Arc::clone(&self.version);
-        let render_requester = self.render_requester.clone();
-        tokio::task::Builder::new().name("version-loader").spawn(async move {
-            match api.get_version().await {
-                Ok(v) => {
-                    *version.lock().unwrap() = Some(v.to_string());
-                    render_requester.request_render();
-                    Ok(())
-                }
-                Err(e) => {
-                    error!(error = ?e, "Failed to load version");
-                    Err(e)
-                }
-            }
-        })?;
-        Ok(())
-    }
-
-    fn refresh_versions(&mut self) -> anyhow::Result<()> {
-        if self.refresh_task.as_ref().is_some_and(|task| !task.is_finished()) {
+    /// Keeps asking for the version, so the header shows a Core that goes offline mid-session
+    /// and the other views reload once it is reachable again.
+    fn start_core_prober(&mut self) -> anyhow::Result<()> {
+        if self.core_prober.is_some() {
             return Ok(());
         }
-
         let api = Arc::clone(&self.api);
-        let mihomo_repo = self.config.mihomo_repo.clone();
-        let update_state = self.update_state.clone();
+        let version = Arc::clone(&self.version);
+        let actions = self.actions.clone();
         let render_requester = self.render_requester.clone();
-        let handle =
-            tokio::task::Builder::new().name("app-version-refresher").spawn(async move {
-                if let Err(e) = update_state.refresh(&api, &mihomo_repo).await {
-                    warn!(error = ?e, "Failed to refresh update status");
+        self.core_prober =
+            Some(tokio::task::Builder::new().name("core-prober").spawn(async move {
+                loop {
+                    Self::probe_version(&api, &version, &actions, &render_requester).await;
+                    tokio::time::sleep(CORE_PROBE_INTERVAL).await;
                 }
-                render_requester.request_render();
-            })?;
-        self.refresh_task = Some(handle);
+            })?);
         Ok(())
     }
 
+    /// Records one probe. The other views are told when the Core answers again after it did
+    /// not, or after it changed its version; the first observation never counts because every
+    /// view loads on its own at startup.
+    async fn probe_version(
+        api: &Api,
+        version: &Mutex<CoreVersion>,
+        actions: &mpsc::UnboundedSender<Action>,
+        render_requester: &RenderRequester,
+    ) {
+        let (state, error) = match api.get_version().await {
+            Ok(version) => (CoreVersion::Known(version.to_string()), None),
+            Err(error) => (CoreVersion::Offline, Some(error)),
+        };
+        let mut current = version.lock().unwrap();
+        let changed = *current != state;
+        let reached = changed
+            && !matches!(&*current, CoreVersion::Unknown)
+            && matches!(state, CoreVersion::Known(_));
+        *current = state;
+        drop(current);
+        if changed {
+            render_requester.request_render();
+        }
+        if let (Some(error), true) = (error, changed) {
+            // Only the transition is logged; every probe during the outage would repeat it.
+            warn!(error = %format_args!("{error:#}"), "Failed to load version");
+        }
+        if reached {
+            let _ = actions.send(Action::CoreStateChanged);
+        }
+    }
+
+    /// Asks the release checker for a check as soon as it is idle; a request during a check
+    /// runs once more after it.
+    fn refresh_versions(&mut self) -> anyhow::Result<()> {
+        self.start_release_checker()?;
+        self.refresh.notify_one();
+        Ok(())
+    }
+
+    /// Keeps the release status current: checked now, every 12 hours, and whenever
+    /// [`Self::refresh_versions`] wakes the task.
     fn start_release_checker(&mut self) -> anyhow::Result<()> {
         if self.release_checker.is_some() {
             return Ok(());
@@ -113,13 +164,17 @@ impl HeaderComponent {
         let mihomo_repo = self.config.mihomo_repo.clone();
         let update_state = self.update_state.clone();
         let render_requester = self.render_requester.clone();
+        let refresh = Arc::clone(&self.refresh);
         let handle = tokio::task::Builder::new().name("release-checker").spawn(async move {
             loop {
                 if let Err(e) = update_state.refresh(&api, &mihomo_repo).await {
                     warn!(error = ?e, "Failed to check release updates");
                 }
                 render_requester.request_render();
-                tokio::time::sleep(RELEASE_CHECK_INTERVAL).await;
+                tokio::select! {
+                    _ = tokio::time::sleep(RELEASE_CHECK_INTERVAL) => {}
+                    _ = refresh.notified() => {}
+                }
             }
         })?;
         self.release_checker = Some(handle);
@@ -127,7 +182,7 @@ impl HeaderComponent {
     }
 
     fn build_marker() -> Span<'static> {
-        Span::styled(concatcp!(arrow::UP, " "), Style::default().fg(Color::LightYellow))
+        concatcp!(arrow::UP, " ").light_yellow()
     }
 
     fn render_tab(&self, frame: &mut Frame, rect: Rect) {
@@ -138,10 +193,7 @@ impl HeaderComponent {
             .map(|(offset, cid)| {
                 let i = range.start + offset;
                 // TODO: Use proper superscript for index > 9
-                vec![
-                    Span::styled(SUPERSCRIPT[i + 1], Style::default().fg(DEFAULT_HL_COLOR)),
-                    Span::raw(tab_name(*cid, mode)),
-                ]
+                vec![SUPERSCRIPT[i + 1].fg(DEFAULT_HL_COLOR), Span::raw(tab_name(*cid, mode))]
             })
             .collect();
         let tabs = Tabs::new(tabs).select(self.selected - range.start).divider("|");
@@ -149,29 +201,26 @@ impl HeaderComponent {
     }
 
     fn version_line(&self) -> Line<'static> {
-        let version = {
-            let guard = self.version.lock().unwrap();
-            guard.as_deref().unwrap_or("-").to_string()
-        };
+        // Copy the state out so the lock is released before any rendering work.
+        let version = self.version.lock().unwrap().clone();
         let availability = self.update_state.is_available();
         let mut spans = Vec::with_capacity(8);
-        // mihomo core version
-        spans.push(Span::styled(format!("[ {} ", version), Style::default().fg(Color::Blue)));
+        // mihomo core version, or why it is unknown
+        spans.push("[ ".blue());
+        spans.push(Span::from(version));
+        spans.push(" ".blue());
         if availability.core {
             spans.push(Self::build_marker())
         }
         // version separator
         spans.push(Span::raw(concatcp!(symbols::DOT, " ")));
         // tui version
-        spans.push(Span::styled(
-            concatcp!(env!("CARGO_PKG_VERSION"), " "),
-            Style::default().fg(Color::LightCyan),
-        ));
+        spans.push(concatcp!(env!("CARGO_PKG_VERSION"), " ").light_cyan());
         if availability.app {
             spans.push(Self::build_marker())
         }
-        spans.push(Span::styled("C-u", Style::default().fg(DEFAULT_HL_COLOR)));
-        spans.push(Span::styled("]", Style::default().fg(Color::Blue)));
+        spans.push("C-u".fg(DEFAULT_HL_COLOR));
+        spans.push("]".blue());
 
         Line::from(spans).alignment(Alignment::Right)
     }
@@ -179,10 +228,10 @@ impl HeaderComponent {
 
 impl Drop for HeaderComponent {
     fn drop(&mut self) {
-        if let Some(handle) = self.refresh_task.take() {
+        if let Some(handle) = self.release_checker.take() {
             handle.abort();
         }
-        if let Some(handle) = self.release_checker.take() {
+        if let Some(handle) = self.core_prober.take() {
             handle.abort();
         }
     }
@@ -199,7 +248,7 @@ impl Component for HeaderComponent {
         if let Err(e) = self.start_release_checker() {
             warn!(error = ?e, "Failed to start release checker");
         }
-        self.load_version(Arc::clone(&self.api))
+        self.start_core_prober()
     }
 
     fn update(&mut self, action: Action) -> anyhow::Result<Option<Action>> {
@@ -207,7 +256,9 @@ impl Component for HeaderComponent {
             Action::RefreshVersion => self.refresh_versions()?,
             Action::TabSwitch(to) => self.selected = Self::component_index(to),
             Action::CoreVersionUpdated(version) => {
-                *self.version.lock().unwrap() = Some(version.to_string())
+                *self.version.lock().unwrap() = CoreVersion::Known(version.to_string());
+                // The Core re-executed on the new version; the prober sees no change afterwards.
+                return Ok(Some(Action::CoreStateChanged));
             }
             _ => (),
         }
@@ -217,7 +268,7 @@ impl Component for HeaderComponent {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) -> anyhow::Result<()> {
         let indicator = Line::from(vec![
-            Span::styled("[L] ", Style::default().fg(DEFAULT_HL_COLOR)),
+            "[L] ".fg(DEFAULT_HL_COLOR),
             Span::raw(crate::i18n::language().indicator()),
             Span::raw("  "),
         ]);
@@ -340,27 +391,149 @@ fn visible_tab_range(widths: &[u16], selected: usize, mut overflow_width: u16) -
 
 #[cfg(test)]
 mod tests {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use ratatui::style::Color;
+
     use super::*;
 
     #[tokio::test]
-    async fn version_refresh_reuses_running_task_and_allows_retry_after_completion() {
-        let state = SharedVersionUpdateState::default();
-        // Keep this test on the no-network path inside refresh().
-        state.set_refreshing();
-        let mut header = HeaderComponent::new(&ComponentContext::test_ctx(), state);
-        header.update(Action::RefreshVersion).unwrap();
-        let first_id = header.refresh_task.as_ref().unwrap().id();
+    async fn release_checks_run_at_start_periodically_and_on_demand() -> anyhow::Result<()> {
+        let rendered = Arc::new(Notify::new());
+        let mut ctx = ComponentContext::test_ctx();
+        ctx.render = RenderRequester::new(Arc::clone(&rendered));
+        let mut header = HeaderComponent::new(&ctx, SharedVersionUpdateState::default());
+        // Keep every check on the no-network path inside refresh().
+        header.update_state.set_refreshing();
 
-        // The current-thread runtime cannot poll the task until we yield.
-        for _ in 0..10 {
-            header.update(Action::RefreshVersion).unwrap();
-            assert_eq!(header.refresh_task.as_ref().unwrap().id(), first_id);
+        header.start_release_checker()?;
+        let id = header.release_checker.as_ref().unwrap().id();
+        tokio::time::timeout(Duration::from_secs(5), rendered.notified())
+            .await
+            .expect("the first check runs at start");
+
+        // A second start and an on-demand refresh both reuse the running task.
+        header.start_release_checker()?;
+        assert_eq!(header.release_checker.as_ref().unwrap().id(), id);
+        header.update(Action::RefreshVersion)?;
+        assert_eq!(header.release_checker.as_ref().unwrap().id(), id);
+        tokio::time::timeout(Duration::from_secs(5), rendered.notified())
+            .await
+            .expect("a requested check runs");
+        assert!(!header.release_checker.as_ref().unwrap().is_finished());
+        Ok(())
+    }
+
+    /// An API whose one `/version` request is answered with `answer`, or hung up on when `None`.
+    async fn probing_api(answer: Option<&'static str>) -> anyhow::Result<Api> {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        tokio::spawn(async move {
+            let Ok((mut socket, _)) = listener.accept().await else { return };
+            let mut request = Vec::new();
+            loop {
+                match socket.read_u8().await {
+                    Ok(byte) => {
+                        request.push(byte);
+                        if request.ends_with(b"\r\n\r\n") {
+                            break;
+                        }
+                    }
+                    Err(_) => return,
+                }
+            }
+            let Some(answer) = answer else { return };
+            let _ = socket
+                .write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+                         Content-Length: {}\r\nConnection: close\r\n\r\n{answer}",
+                        answer.len()
+                    )
+                    .as_bytes(),
+                )
+                .await;
+        });
+        let config = Config {
+            mihomo_api: format!("http://{address}").parse()?,
+            ..crate::config::default_config()?
+        };
+        Api::new(&config)
+    }
+
+    #[tokio::test]
+    async fn views_reload_once_the_core_answers_again() -> anyhow::Result<()> {
+        async fn probe(
+            version: &Mutex<CoreVersion>,
+            answer: Option<&'static str>,
+            actions: &mpsc::UnboundedSender<Action>,
+            render_requester: &RenderRequester,
+        ) -> anyhow::Result<()> {
+            let api = probing_api(answer).await?;
+            HeaderComponent::probe_version(&api, version, actions, render_requester).await;
+            Ok(())
         }
 
-        header.refresh_task.as_mut().unwrap().await.unwrap();
-        header.update(Action::RefreshVersion).unwrap();
-        assert_ne!(header.refresh_task.as_ref().unwrap().id(), first_id);
-        header.refresh_task.as_mut().unwrap().await.unwrap();
+        let (actions, mut events) = mpsc::unbounded_channel();
+        let render_requester = ComponentContext::test_ctx().render;
+        const V1: &str = r#"{"meta":true,"version":"v1"}"#;
+        const V2: &str = r#"{"meta":true,"version":"v2"}"#;
+
+        // The first observation never counts, whether the Core answers or not.
+        let version = Mutex::new(CoreVersion::Unknown);
+        probe(&version, Some(V1), &actions, &render_requester).await?;
+        assert!(
+            matches!(&*version.lock().unwrap(), CoreVersion::Known(version) if version.ends_with("v1"))
+        );
+        assert!(events.try_recv().is_err());
+        let version = Mutex::new(CoreVersion::Unknown);
+        probe(&version, None, &actions, &render_requester).await?;
+        assert_eq!(*version.lock().unwrap(), CoreVersion::Offline);
+        assert!(events.try_recv().is_err());
+
+        // Reaching the Core again reloads the other views; the same answer does not.
+        probe(&version, Some(V1), &actions, &render_requester).await?;
+        assert!(matches!(events.try_recv()?, Action::CoreStateChanged));
+        probe(&version, Some(V1), &actions, &render_requester).await?;
+        assert!(events.try_recv().is_err());
+
+        // Another version behind the same endpoint changed what the views show as well.
+        probe(&version, Some(V2), &actions, &render_requester).await?;
+        assert!(matches!(events.try_recv()?, Action::CoreStateChanged));
+        Ok(())
+    }
+
+    #[test]
+    fn an_unreachable_core_is_shown_as_offline_in_red() -> anyhow::Result<()> {
+        use anyhow::Context as _;
+
+        let state = SharedVersionUpdateState::default();
+        let mut header = HeaderComponent::new(&ComponentContext::test_ctx(), state);
+        let mut terminal = Terminal::new(TestBackend::new(120, 1))?;
+        // Column of the cell that starts `needle`; cells are compared rather than offsets.
+        let column_of = |terminal: &Terminal<TestBackend>, needle: &str| -> Option<u16> {
+            let buffer = terminal.backend().buffer();
+            let chars: Vec<char> = needle.chars().collect();
+            (0..120 - chars.len() as u16).find(|&x| {
+                chars.iter().enumerate().all(|(index, expected)| {
+                    buffer[(x + index as u16, 0)].symbol() == expected.to_string()
+                })
+            })
+        };
+
+        *header.version.lock().unwrap() = CoreVersion::Known("v1.2.3".into());
+        terminal.draw(|frame| header.draw(frame, frame.area()).unwrap())?;
+        let column = column_of(&terminal, "v1.2.3").context("known version")?;
+        assert_eq!(terminal.backend().buffer()[(column, 0)].fg, Color::Blue);
+
+        *header.version.lock().unwrap() = CoreVersion::Offline;
+        terminal.draw(|frame| header.draw(frame, frame.area()).unwrap())?;
+        let offline = rust_i18n::t!("status.offline");
+        let column = column_of(&terminal, offline.as_ref()).context("offline label")?;
+        assert_eq!(terminal.backend().buffer()[(column, 0)].fg, Color::Red);
+        Ok(())
     }
 
     fn width_for(widths: &[u16], range: Range<usize>) -> u16 {

@@ -24,6 +24,7 @@ titles.actions: 操作
 titles.config: 配置
 titles.connections_settings: 连接设置
 titles.core_config: 内核配置
+titles.core_unreachable: 内核不可达
 titles.detail: 详情
 titles.dns_query: DNS 查询
 titles.error: 错误
@@ -41,6 +42,9 @@ titles.profile_view: '%{name} · 配置预览'
 titles.override_create: 新建覆写
 titles.override_edit: '编辑覆写：%{name}'
 titles.override_delete: 删除覆写
+
+startup.core_unreachable: '无法访问 `%{endpoint}` 上的 Mihomo API（`GET /version` 失败）。'
+startup.core_unreachable_hint: '如果内核尚未运行，请到 Manage → Service 启动；否则请检查 `mihomo-api`。'
 
 overview.connections: 连接数
 overview.memory: 内存
@@ -82,6 +86,7 @@ status.capture: 快照
 status.deleting: 删除中
 status.live: 实时
 status.loading: 加载中
+status.offline: 离线
 status.paused: 暂停
 status.querying: 查询中
 status.refreshing: 刷新中

@@ -135,7 +135,7 @@ async fn changed_bindings_require_confirmation_before_writing() -> Result<()> {
 }
 
 #[tokio::test]
-async fn reload_progress_allows_scrolling() -> Result<()> {
+async fn reload_progress_allows_scrolling_and_success_invalidates_core_state() -> Result<()> {
     let data = tempfile::tempdir()?;
     let (mut popup, mut actions) = ready_preview(&data).await?;
     let runtime = data.path().join("runtime.yaml");
@@ -200,7 +200,7 @@ async fn reload_progress_allows_scrolling() -> Result<()> {
     ));
     assert_eq!(fs::read(runtime)?, confirmed_yaml.as_bytes());
 
-    assert!(actions.try_recv().is_err());
+    assert!(matches!(actions.try_recv()?, Action::CoreStateChanged));
     Ok(())
 }
 

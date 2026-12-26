@@ -5,6 +5,7 @@ use tokio::task::spawn_blocking;
 use super::state::State;
 use super::{Direct, DirectPaths, Presence, unmanaged_error};
 use crate::mihomo::apply::{ApplyTarget, validate};
+use crate::mihomo::paths::ConfigRequirement;
 use crate::mihomo::process::Executable;
 use crate::mihomo::{ApplyProfile, ApplyStep, BackendError, BinaryIdentity, ProfileApplier};
 
@@ -31,10 +32,10 @@ impl Direct {
     ) -> Result<(State, ApplyTarget), BackendError> {
         let state = State::open(DirectPaths::default())?;
         let paths = &self.config.paths;
-        paths.check_files()?;
+        paths.check_files(ConfigRequirement::AllowMissing)?;
         let presence = self.presence(&state)?;
         let reload = matches!(presence, Presence::Managed(_));
-        let target = paths.resolve_config_path()?;
+        let target = paths.resolve_config_path(ConfigRequirement::for_apply(reload))?;
         match presence {
             Presence::Managed(core) if target != core.config_path => {
                 return Err(anyhow!(

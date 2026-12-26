@@ -11,6 +11,7 @@ use tokio::time::timeout;
 
 use self::properties::UnitProperties;
 use super::ServiceConfig;
+use crate::mihomo::paths::ConfigRequirement;
 use crate::mihomo::privilege::{CommandExt, Privilege};
 use crate::mihomo::{
     BackendError, CoreAction, CoreBackend, CoreSnapshot, CoreStatus, MihomoApiConfig,
@@ -68,7 +69,7 @@ impl Service {
         }
         // Refuse to start without a configuration: Mihomo would write a default one as root
         // and run with it, which looks healthy but proxies nothing.
-        self.config.paths.check_files()?;
+        self.config.paths.check_files(ConfigRequirement::Required)?;
         self.control_unit(action)
     }
 

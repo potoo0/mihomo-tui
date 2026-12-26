@@ -152,13 +152,12 @@ impl<T: SubTab> SubTabHost<T> {
     }
 
     pub fn update(&mut self, action: Action) -> Result<Option<Action>> {
-        match action {
-            Action::Tick | Action::LanguageChanged(_) | Action::Quit => {
-                self.broadcast(action)?;
-                Ok(None)
-            }
-            _ => self.active_mut().update(action),
+        // Inactive subtabs receive what idle tabs receive, plus the ticks that keep them moving.
+        if matches!(action, Action::Tick) || action.broadcasts_to_idle() {
+            self.broadcast(action)?;
+            return Ok(None);
         }
+        self.active_mut().update(action)
     }
 
     /// Deliver an action to every initialized subtab.

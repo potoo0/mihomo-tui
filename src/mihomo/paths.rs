@@ -1,7 +1,7 @@
 use std::path::{Component, Path, PathBuf};
-use std::{fmt, fs};
+use std::{fmt, fs, io};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 
 /// Paths of a Mihomo installation, shared by every management mode.
@@ -14,7 +14,7 @@ use serde::Deserialize;
 pub struct MihomoPaths {
     /// The Mihomo executable; `mihomo-tui core download` installs it here.
     pub core_path: PathBuf,
-    /// The Mihomo data directory.
+    /// Direct creates this directory before starting Mihomo if it is missing.
     pub data_dir: PathBuf,
     /// The Mihomo configuration file, written by the Profiles tab's Apply action.
     pub config_path: PathBuf,
@@ -31,6 +31,19 @@ pub struct PathMatches {
 impl PathMatches {
     pub fn all_match(self) -> bool {
         self.core && self.data && self.config
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigRequirement {
+    Required,
+    AllowMissing,
+}
+
+#[cfg(target_os = "linux")]
+impl ConfigRequirement {
+    pub fn for_apply(running: bool) -> Self {
+        if running { Self::Required } else { Self::AllowMissing }
     }
 }
 
@@ -64,25 +77,60 @@ impl MihomoPaths {
         Ok(())
     }
 
-    pub(super) fn check_files(&self) -> Result<()> {
-        ensure!(
-            self.core_path.is_file(),
-            "Mihomo executable {:?} is missing; run `{} core download` first",
-            self.core_path,
-            env!("CARGO_PKG_NAME")
-        );
-        ensure!(self.data_dir.is_dir(), "Mihomo data directory {:?} does not exist", self.data_dir);
-        ensure!(
-            self.config_path.is_file(),
-            "Mihomo configuration {:?} is not a file",
-            self.config_path
-        );
+    /// Checks what an operation needs before it touches Mihomo:
+    ///
+    /// - The executable must exist; `core download` installs it.
+    /// - A data directory that exists must be a directory.
+    /// - An existing configuration must be a regular file. Starting also requires it to exist
+    ///   because Mihomo would otherwise create a default configuration. Apply can create it.
+    pub(super) fn check_files(&self, config: ConfigRequirement) -> Result<()> {
+        match metadata_of(&self.core_path)? {
+            Some(metadata) => {
+                ensure!(metadata.is_file(), "Mihomo executable {:?} is not a file", self.core_path);
+            }
+            None => bail!(
+                "Mihomo executable {:?} is missing; run `{} core download` first",
+                self.core_path,
+                env!("CARGO_PKG_NAME")
+            ),
+        }
+        if let Some(metadata) = metadata_of(&self.data_dir)? {
+            ensure!(
+                metadata.is_dir(),
+                "Mihomo data directory {:?} is not a directory",
+                self.data_dir
+            );
+        }
+        match metadata_of(&self.config_path)? {
+            Some(metadata) => {
+                ensure!(
+                    metadata.is_file(),
+                    "Mihomo configuration {:?} is not a file",
+                    self.config_path
+                );
+            }
+            None if config == ConfigRequirement::Required => bail!(
+                "Mihomo configuration {:?} does not exist; apply a Profile first",
+                self.config_path
+            ),
+            None => {}
+        }
         Ok(())
     }
 
+    /// Resolve symlinks at the time of use. Apply may create a missing file when no Core
+    /// is running, but a running Core must have an existing configuration.
     #[cfg(target_os = "linux")]
-    pub(super) fn resolve_config_path(&self) -> Result<PathBuf> {
-        fs::canonicalize(&self.config_path).context("Resolve Mihomo configuration")
+    pub(super) fn resolve_config_path(&self, config: ConfigRequirement) -> Result<PathBuf> {
+        match fs::canonicalize(&self.config_path) {
+            Err(error)
+                if config == ConfigRequirement::AllowMissing
+                    && error.kind() == io::ErrorKind::NotFound =>
+            {
+                Ok(self.config_path.clone())
+            }
+            result => result.context("Resolve Mihomo configuration"),
+        }
     }
 
     /// Compare normalized paths, resolving symlinks only when the paths differ.
@@ -92,6 +140,16 @@ impl MihomoPaths {
             data: same_path(&self.data_dir, &other.data_dir),
             config: same_path(&self.config_path, &other.config_path),
         }
+    }
+}
+
+/// The metadata of `path`, or `None` when it does not exist. Any other error is returned, so
+/// callers neither stat twice nor mistake a denied lookup for a missing path.
+fn metadata_of(path: &Path) -> Result<Option<fs::Metadata>> {
+    match fs::metadata(path) {
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error).with_context(|| format!("Inspect {path:?}")),
     }
 }
 
@@ -167,7 +225,7 @@ pub fn normalize_path(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-
+    use super::ConfigRequirement::{AllowMissing, Required};
     use super::*;
 
     #[test]
@@ -227,13 +285,13 @@ mod tests {
         };
         paths.resolve_relative_to(base)?;
         assert_eq!(paths.config_path, base.join("config.yaml"));
-
-        assert!(paths.resolve_config_path().is_err());
+        assert_eq!(paths.resolve_config_path(AllowMissing)?, paths.config_path);
+        assert!(paths.resolve_config_path(Required).is_err());
 
         let target = base.join("actual.yaml");
         fs::write(&target, "")?;
         std::os::unix::fs::symlink(&target, &paths.config_path)?;
-        assert_eq!(paths.resolve_config_path()?, fs::canonicalize(target)?);
+        assert_eq!(paths.resolve_config_path(Required)?, fs::canonicalize(target)?);
         Ok(())
     }
 
@@ -292,6 +350,50 @@ mod tests {
             });
             assert_eq!(MihomoPaths::try_from(argv.as_slice()).ok(), expected, "argv: {args:?}");
         }
+    }
+
+    #[test]
+    fn only_the_configuration_separates_starting_from_applying() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let paths = MihomoPaths {
+            core_path: directory.path().join("mihomo"),
+            // Kept outside the data directory so the two can be varied independently.
+            config_path: directory.path().join("config.yaml"),
+            data_dir: directory.path().join("data"),
+        };
+
+        // Nothing can validate the configuration without the executable.
+        for check in [paths.check_files(Required), paths.check_files(AllowMissing)] {
+            let error = check.unwrap_err().to_string();
+            assert!(error.contains("core download"), "{error}");
+        }
+        fs::write(&paths.core_path, "\x7fELF")?;
+
+        // The data directory may be created after these checks.
+        let error = paths.check_files(Required).unwrap_err().to_string();
+        assert!(error.contains("apply a Profile"), "{error}");
+        paths.check_files(AllowMissing)?;
+        fs::write(&paths.config_path, "mixed-port: 7890\n")?;
+        paths.check_files(Required)?;
+        paths.check_files(AllowMissing)?;
+
+        fs::remove_file(&paths.config_path)?;
+        fs::create_dir(&paths.config_path)?;
+        for check in [paths.check_files(Required), paths.check_files(AllowMissing)] {
+            assert!(
+                check.unwrap_err().to_string().contains("is not a file"),
+                "a directory is never a configuration"
+            );
+        }
+        fs::remove_dir(&paths.config_path)?;
+        fs::write(&paths.data_dir, "not a directory")?;
+        for check in [paths.check_files(Required), paths.check_files(AllowMissing)] {
+            assert!(
+                check.unwrap_err().to_string().contains("is not a directory"),
+                "a file is never a data directory"
+            );
+        }
+        Ok(())
     }
 
     #[cfg(unix)]

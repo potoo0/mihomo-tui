@@ -4,6 +4,7 @@ use tokio::task::spawn_blocking;
 
 use super::Service;
 use crate::mihomo::apply::{ApplyTarget, validate};
+use crate::mihomo::paths::ConfigRequirement;
 use crate::mihomo::process::Executable;
 use crate::mihomo::{
     ApplyProfile, ApplyStep, BackendError, MihomoPaths, ProfileApplier, ServiceStatus,
@@ -25,7 +26,7 @@ impl ProfileApplier for Service {
 impl Service {
     fn prepare_apply(&self, yaml: &str) -> Result<ApplyTarget, BackendError> {
         let paths = &self.config.paths;
-        paths.check_files()?;
+        paths.check_files(ConfigRequirement::AllowMissing)?;
         let properties = self.properties()?;
         // Only a running systemd unit can be reloaded. External processes are irrelevant here.
         let reload = properties.running_pid().is_some();
@@ -34,7 +35,7 @@ impl Service {
         if let Some(warning) = status.paths_warning() {
             tracing::warn!(unit = %self.config.unit_name, "{warning}");
         }
-        let path = paths.resolve_config_path()?;
+        let path = paths.resolve_config_path(ConfigRequirement::for_apply(reload))?;
         let executable = Executable::open_for_service(&paths.core_path)?;
         validate(paths, executable.path(), yaml)?;
         Ok(ApplyTarget::service(path, reload))

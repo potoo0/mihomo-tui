@@ -1,8 +1,9 @@
+use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio, id};
-use std::thread;
 use std::time::Duration;
+use std::{fs, thread};
 
 use anyhow::{Context, Result, bail, ensure};
 use rustix::fs::{Access, Mode, access};
@@ -10,6 +11,7 @@ use rustix::process::{setsid, umask};
 
 use super::{Direct, RunningCore, State, logs};
 use crate::mihomo::BackendError;
+use crate::mihomo::paths::ConfigRequirement;
 use crate::mihomo::process::{Executable, ProcessRecord, open_pidfd};
 
 pub struct PreparedLaunch {
@@ -21,10 +23,10 @@ impl Direct {
     /// Complete preflight before Restart stops a running Core.
     pub(super) fn prepare_launch(&self, state: &State) -> Result<PreparedLaunch, BackendError> {
         let paths = &self.config.paths;
-        paths.check_files()?;
+        paths.check_files(ConfigRequirement::Required)?;
         let executable = Executable::open(&paths.core_path)?;
         executable.require_trust(&state.paths.trust)?;
-        let config_path = paths.resolve_config_path()?;
+        let config_path = paths.resolve_config_path(ConfigRequirement::Required)?;
         // The detached process must be stoppable on this kernel.
         open_pidfd(id())?;
         self.prepare_data_dir()?;
@@ -93,6 +95,12 @@ impl Direct {
     /// The child must be able to enter its working directory before exec.
     pub(super) fn prepare_data_dir(&self) -> Result<()> {
         let data_dir = &self.config.paths.data_dir;
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(data_dir).with_context(|| {
+            format!(
+                "Create Mihomo data directory {data_dir:?}; \
+                 use a directory you own or manage.mode: service"
+            )
+        })?;
         ensure!(
             access(data_dir, Access::WRITE_OK | Access::EXEC_OK).is_ok(),
             "Mihomo data directory {data_dir:?} is not writable or searchable by the current user; \

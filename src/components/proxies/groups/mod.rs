@@ -309,7 +309,7 @@ impl SubTabComponent for ProxyGroupsComponent {
 
     fn update(&mut self, action: Action) -> Result<Option<Action>> {
         match action {
-            Action::ProxySettingChanged => self.load_proxies()?,
+            Action::ProxySettingChanged | Action::CoreStateChanged => self.load_proxies()?,
             Action::Tick => {
                 if self.loading.load(Ordering::Relaxed) {
                     self.throbber.calc_next();

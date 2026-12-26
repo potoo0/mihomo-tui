@@ -391,7 +391,7 @@ impl SubTabComponent for ProxyProvidersComponent {
 
     fn update(&mut self, action: Action) -> Result<Option<Action>> {
         match action {
-            Action::ProxySettingChanged => self.load_providers()?,
+            Action::ProxySettingChanged | Action::CoreStateChanged => self.load_providers()?,
             Action::Tick => {
                 if self.loading.load(Ordering::Relaxed) {
                     self.throbber.calc_next();

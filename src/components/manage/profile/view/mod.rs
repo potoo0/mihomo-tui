@@ -199,6 +199,9 @@ impl ProfileViewComponent {
         match result {
             Ok(()) => {
                 view.notice = Some(Notice::Applied(step));
+                if step == ApplyStep::Reload {
+                    let _ = self.actions.send(Action::CoreStateChanged);
+                }
                 None
             }
             Err(error) => {

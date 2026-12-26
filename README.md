@@ -11,6 +11,7 @@
 - Rule viewer with filtering and toggleable disabled states (meta >= v1.19.19)
 - Live log streaming
 - Core configuration editor with JSON5 comments and integrated system actions (Reload, Restart, etc.)
+- Local Core management through Profiles, Overrides, and service control (Linux only for now)
 
 [screenshots](./docs/screenshots)
 
@@ -18,11 +19,6 @@
 > Generated with [Betamax](https://github.com/joshka/betamax).
 > The terminal font shown in the demo GIF is [Maple Mono](https://github.com/subframe7536/maple-font),
 > licensed under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL).
-
-## Limitations
-
-- The tool is designed only to interact with the [API](https://wiki.metacubex.one/api/). It does not manage any actual configuration files.
-- The tool keeps only a bounded history; see [.config/config.yaml](./.config/config.yaml) for default buffer sizes.
 
 ## Installation
 
@@ -114,24 +110,14 @@ Options:
 
 ## Interface language
 
-The header shows `[L] EN` or `[L] 中文` to the left of the version. Press uppercase
-`L` from the main view to open the language selector,
-use `↑` / `↓` (or `k` / `j`) to select English or 简体中文, and press `Enter`
-to apply and close the dialog. Press `Esc` or `q` to cancel. The filled circle marks the active language; the highlighted
-row marks the selection. Language changes are saved to the existing runtime sidecar
-when `runtime-config` is enabled. With it disabled, changes last for the session.
+English is the default. Press uppercase `L` in the main view to switch between English and
+简体中文; the header's `[L]` indicator shows the active language. The choice is saved like
+the other runtime settings unless `runtime-config` is disabled, and `ui.language` in the
+main configuration sets the language the TUI starts in while no saved choice exists.
 
-English remains the default. Set `ui.language` to `zh-CN` in the main YAML configuration
-to start in Simplified Chinese, or `en` for English. A saved runtime
-language takes precedence. Language selection is a popup, not a navigation tab.
-Configuration keys, API values, node names and log content retain their original
-form in every language. Filter fields accept the English column identifiers in
-every language, plus the localized column titles shown by the current interface
-language. Filter patterns are kept across language switches; a pattern using a
-localized field alias only matches while that language is active.
-
-See [localization maintenance](docs/localization.md) for the module design and how
-to add a language.
+Only interface text is translated: configuration keys, API values, node names and log
+content stay as they are. See [localization maintenance](docs/localization.md) for the
+module design, the filter field aliases, and how to add a language.
 
 ## Configuration
 
@@ -191,38 +177,31 @@ For the full default config, see [.config/config.yaml](./.config/config.yaml).
 
 ### Manage a local Core on Linux
 
-On Linux, `service` mode reads unit properties over the D-Bus system bus and uses
-`systemctl` to install, remove and control the service. `direct` mode needs neither.
-
-Add the Core startup paths to your existing TUI configuration. Relative paths are
-resolved from the directory containing this configuration.
+Add the Core paths to your TUI configuration. Relative paths are resolved from the
+directory containing it. Only the executable has to exist: `mihomo-tui core download`
+installs it, Mihomo creates `data-dir` itself, and the first Profile Apply writes
+`config-path`.
 
 ```yaml
 manage:
-  mode: direct
+  mode: direct # or service, a systemd unit installed with `mihomo-tui core install`
   core-path: /home/you/.local/bin/mihomo
   data-dir: /home/you/.config/mihomo
   config-path: /home/you/.config/mihomo/config.yaml
   log-max-archives: 8
 ```
 
-Prepare the Mihomo data directory and configuration for the current user. Set
-`mihomo-api` to match the controller in that configuration. In Manage → Service,
-press `s` to start, `x` to stop, or `r` to restart. On first use, Direct
-automatically records a fingerprint for a user-owned executable in the user's
-home directory if its path is protected from other users and it has no file
-capabilities. Other first uses and changes to the recorded path or fingerprint
-require confirmation. Mihomo keeps running after the TUI exits. Linux Direct
-uses pidfds to identify the process during Stop.
+Set `mihomo-api` to the controller that configuration exposes. With `manage` set, the TUI
+starts even while the Core is unreachable and says so instead of exiting, so the Manage
+tab can bring it up. Mihomo keeps running after the TUI exits.
 
-Each launch archives the previous `mihomo.log` with a UTC timestamp and prunes
-older archives. `log-max-archives` defaults to 8 and counts archived logs.
-Set it to 0 to keep only the current log.
+On Linux, `service` mode reads unit properties over the D-Bus system bus and uses
+`systemctl` to install, remove and control the service. `direct` mode needs neither.
 
-From a shell, use `mihomo-tui core status`, `mihomo-tui core start`,
-`mihomo-tui core stop`, or `mihomo-tui core restart`. They share the TUI's
-process and trust records. Use `--config <file>` to select a different TUI
-configuration.
+Direct confirms the Mihomo executable's fingerprint on first use and whenever the binary
+or its path changes; a user-owned executable in your home directory is trusted without
+asking when its path is private and it carries no file capabilities. Stop only ever
+signals the process this tool started, never an external Mihomo.
 
 ## Acknowledgments
 

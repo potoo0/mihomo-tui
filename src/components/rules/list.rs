@@ -294,6 +294,7 @@ impl SubTabComponent for RuleListComponent {
 
     fn update(&mut self, action: Action) -> Result<Option<Action>> {
         match action {
+            Action::CoreStateChanged => self.load_rules()?,
             Action::Tick => {
                 if self.filter_pattern_changed {
                     debug!("handle Action::Tick, recompute rules view");

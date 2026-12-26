@@ -10,6 +10,7 @@ use crate::api::Api;
 use crate::app::action::Action;
 #[cfg(core_manage)]
 use crate::app::action::ManageAction;
+use crate::app::message::AppMessage;
 use crate::components::{Component, ComponentContext, RootComponent};
 use crate::config::LoadedConfig;
 use crate::store::hub::StoreHub;
@@ -68,12 +69,16 @@ impl App {
         })
     }
 
-    pub async fn run(&mut self) -> Result<()> {
+    /// Runs the event loop. `startup_notice` is shown in a message box once the UI is up.
+    pub async fn run(&mut self, startup_notice: Option<AppMessage>) -> Result<()> {
         let mut tui = Tui::new()?;
         tui.enter()?;
 
         // initialize root component
         self.root.start()?;
+        if let Some(notice) = startup_notice {
+            self.action_tx.send(Action::Info(notice))?;
+        }
 
         loop {
             let deadline = self.render_scheduler.deadline();

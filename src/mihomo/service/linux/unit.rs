@@ -57,7 +57,7 @@ impl ServiceBackend for Service {
         let unit_path = config.unit_path();
         let unit = template::render(&config.paths);
         let _guard = self.prepare_change(|| {
-            config.paths.check_files()?;
+            // The unit only names the paths; Mihomo reads the configuration when it starts.
             Executable::open_for_service(&config.paths.core_path)?;
             let status = self.inspect_service()?;
             let target = unit_file_type(&unit_path)?;

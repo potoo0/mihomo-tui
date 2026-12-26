@@ -532,15 +532,22 @@ impl Component for CoreConfigComponent {
     }
 
     fn update(&mut self, action: Action) -> Result<Option<Action>> {
-        if let Action::Tick = action {
-            if let Err(err) = self.sync_core_config() {
-                self.editor_state = EditorState::SyncFailed;
-                error!(error = ?err, "Failed to sync config from external editor");
-                return Ok(Some(Action::Error(("actions.sync_external_config", err).into())));
+        match action {
+            // An edit in progress is not replaced by a view of the reloaded configuration.
+            Action::CoreStateChanged if !self.modified.load(Ordering::Relaxed) => {
+                self.load_core_config()?
             }
-            if self.loading.load(Ordering::Relaxed) {
-                self.throbber.calc_next();
+            Action::Tick => {
+                if let Err(err) = self.sync_core_config() {
+                    self.editor_state = EditorState::SyncFailed;
+                    error!(error = ?err, "Failed to sync config from external editor");
+                    return Ok(Some(Action::Error(("actions.sync_external_config", err).into())));
+                }
+                if self.loading.load(Ordering::Relaxed) {
+                    self.throbber.calc_next();
+                }
             }
+            _ => (),
         }
 
         Ok(None)

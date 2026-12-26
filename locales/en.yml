@@ -24,6 +24,7 @@ titles.actions: actions
 titles.config: config
 titles.connections_settings: connections settings
 titles.core_config: core config
+titles.core_unreachable: Core unreachable
 titles.detail: detail
 titles.dns_query: dns query
 titles.error: error
@@ -41,6 +42,9 @@ titles.profile_view: '%{name} · Configuration preview'
 titles.override_create: New Override
 titles.override_edit: 'Edit Override: %{name}'
 titles.override_delete: Delete Override
+
+startup.core_unreachable: 'Could not reach the Mihomo API at `%{endpoint}` (`GET /version` failed).'
+startup.core_unreachable_hint: 'If the Core is not running yet, start it from Manage → Service. Otherwise check `mihomo-api`.'
 
 overview.connections: Conns
 overview.memory: Memory
@@ -82,15 +86,16 @@ status.capture: Capture
 status.deleting: Deleting
 status.live: Live
 status.loading: Loading
+status.offline: Offline
 status.paused: Paused
 status.querying: Querying
-status.refreshing: refreshing
+status.refreshing: Refreshing
 status.restarting: Restarting
 status.saving: Saving
 status.starting: Starting
 status.stopping: Stopping
 status.testing: Testing
-status.unknown: unknown
+status.unknown: Unknown
 status.updating: Updating
 
 ui.expected_size: 'Expected:'

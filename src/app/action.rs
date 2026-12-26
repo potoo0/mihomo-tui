@@ -39,6 +39,8 @@ pub enum Action {
     SelfUpdate(bool),
     RefreshVersion,
     CoreVersionUpdated(Version),
+    /// The Core started, restarted, or reloaded its configuration; drop cached API data.
+    CoreStateChanged,
     SpawnExternalEditor {
         editor: Editor,
         filepath: PathBuf,
@@ -79,7 +81,8 @@ impl Action {
     ///   pending work before the app exits.
     /// - `LanguageChanged` updates locale-dependent state used by cached filter views, so idle tabs
     ///   must recompute those views.
+    /// - `CoreStateChanged` invalidates every cached view of the Core, idle or not.
     pub fn broadcasts_to_idle(&self) -> bool {
-        matches!(self, Self::Quit | Self::LanguageChanged(_))
+        matches!(self, Self::Quit | Self::LanguageChanged(_) | Self::CoreStateChanged)
     }
 }
