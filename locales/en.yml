@@ -210,11 +210,12 @@ service.unconfirmed_mihomo: 'Unconfirmed Mihomo process (PID %{pid})'
 service.not_installed: Not installed
 service.install_hint: Run `%{command}` to install the service.
 service.not_loaded: systemd could not load the service unit.
-service.paths_mismatch: Service paths differ from manage.*. Check the unit and the TUI configuration.
+service.paths_mismatch: Service paths differ from manage.*. Run `%{command}` to update the unit.
 service.unit_core: Unit core
 service.unit_data: Unit data dir
 service.unit_config: Unit config
 service.paths_unknown: Could not determine the Mihomo paths from the service unit.
+service.config_not_allowed: The configuration is outside the data directory and SAFE_PATHS does not cover it. Run `%{command}` to update the unit.
 
 profile.field.source: Source
 profile.field.source_type: Source type

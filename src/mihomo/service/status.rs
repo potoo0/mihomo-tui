@@ -23,6 +23,8 @@ pub struct ServiceStatus {
     pub paths: Option<MihomoPaths>,
     /// Whether the service paths match the configured paths, if known.
     pub path_matches: Option<PathMatches>,
+    /// Whether the unit's data directory or `SAFE_PATHS` covers the configuration file.
+    pub config_path_allowed: bool,
 }
 
 impl ServiceStatus {
@@ -43,6 +45,8 @@ impl ServiceStatus {
             Some(ServicePathsWarning::Mismatch)
         } else if self.installed && self.paths.is_none() {
             Some(ServicePathsWarning::Unknown)
+        } else if self.managed && !self.config_path_allowed {
+            Some(ServicePathsWarning::ConfigPathNotAllowed)
         } else {
             None
         }
@@ -81,6 +85,7 @@ impl fmt::Display for ServiceStatus {
 pub enum ServicePathsWarning {
     Mismatch,
     Unknown,
+    ConfigPathNotAllowed,
 }
 
 impl ServicePathsWarning {
@@ -88,6 +93,7 @@ impl ServicePathsWarning {
         match self {
             Self::Mismatch => "service.paths_mismatch",
             Self::Unknown => "service.paths_unknown",
+            Self::ConfigPathNotAllowed => "service.config_not_allowed",
         }
     }
 }
@@ -101,6 +107,12 @@ impl fmt::Display for ServicePathsWarning {
                 " core install` to update it"
             ),
             Self::Unknown => "Could not determine the Mihomo paths from the service unit",
+            Self::ConfigPathNotAllowed => concat!(
+                "The configuration is outside the data directory and the service unit's ",
+                "SAFE_PATHS does not cover it. Run `",
+                env!("CARGO_PKG_NAME"),
+                " core install` to update it"
+            ),
         })
     }
 }

@@ -95,6 +95,7 @@ mod tests {
                 data: true,
                 config,
             }),
+            config_path_allowed: true,
         }
     }
 

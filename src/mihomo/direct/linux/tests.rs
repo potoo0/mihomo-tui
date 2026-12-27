@@ -1,14 +1,28 @@
+use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 use std::process::Command;
 
 use rustix::process::geteuid;
 use tempfile::TempDir;
 
+use super::launch::safe_paths;
 use super::*;
 use crate::config::MihomoApiEndpoint;
 use crate::mihomo::MihomoPaths;
 use crate::mihomo::process::ProcessRecord;
+
+#[test]
+fn safe_paths_appends_the_inherited_list() {
+    let config = Path::new("/etc/mihomo/config.yaml");
+    assert_eq!(safe_paths(config, None), "/etc/mihomo");
+    assert_eq!(safe_paths(config, Some(OsStr::new(""))), "/etc/mihomo");
+    assert_eq!(
+        safe_paths(config, Some(OsStr::new("/opt/rules:/srv"))),
+        "/etc/mihomo:/opt/rules:/srv"
+    );
+}
 
 fn fixture(directory: &TempDir) -> Result<(Direct, State)> {
     let root = directory.path();
@@ -98,5 +112,27 @@ fn preparing_an_existing_data_directory_preserves_its_permissions() -> Result<()
             assert!(error.to_string().contains("manage.mode: service"), "{error:#}");
         }
     }
+    Ok(())
+}
+
+#[test]
+fn safe_paths_uses_the_same_resolved_file_as_the_launch_command() -> Result<()> {
+    let directory = TempDir::new()?;
+    let (backend, state) = fixture(&directory)?;
+    let config = &backend.config.paths.config_path;
+    let target = directory.path().join("external/active.yaml");
+    fs::create_dir(target.parent().unwrap())?;
+    fs::rename(config, &target)?;
+    std::os::unix::fs::symlink(&target, config)?;
+    let prepared = backend.prepare_launch(&state).unwrap();
+    let command = backend.build_command(&prepared);
+    let resolved = fs::canonicalize(target)?;
+    assert_eq!(command.get_args().last(), Some(resolved.as_os_str()));
+    let safe = command
+        .get_envs()
+        .find(|(key, _)| *key == "SAFE_PATHS")
+        .and_then(|(_, value)| value)
+        .unwrap();
+    assert_eq!(std::env::split_paths(safe).next().as_deref(), resolved.parent());
     Ok(())
 }

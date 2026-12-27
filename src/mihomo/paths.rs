@@ -17,6 +17,11 @@ pub struct MihomoPaths {
     /// Direct creates this directory before starting Mihomo if it is missing.
     pub data_dir: PathBuf,
     /// The Mihomo configuration file, written by the Profiles tab's Apply action.
+    ///
+    /// Keep it under `data_dir`. Mihomo reloads only files below its data directory or below
+    /// one of `SAFE_PATHS`, so a Core this TUI starts runs with `SAFE_PATHS` set to this
+    /// file's directory; a Core started any other way cannot reload a configuration outside
+    /// its data directory.
     pub config_path: PathBuf,
 }
 
@@ -140,6 +145,27 @@ impl MihomoPaths {
             data: same_path(&self.data_dir, &other.data_dir),
             config: same_path(&self.config_path, &other.config_path),
         }
+    }
+
+    /// Follow the configuration file itself when it is a symlink. Before the first
+    /// Apply the file or even its parent directory may still be missing.
+    pub fn config_directory(&self) -> PathBuf {
+        if let Ok(mut resolved) = fs::canonicalize(&self.config_path) {
+            resolved.pop();
+            return resolved;
+        }
+        let parent = self
+            .config_path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or(Path::new("/"));
+        fs::canonicalize(parent).unwrap_or_else(|_| parent.to_owned())
+    }
+
+    /// Whether the resolved directory is covered by Mihomo's data directory.
+    pub fn data_dir_contains(&self, directory: &Path) -> bool {
+        let data_dir = fs::canonicalize(&self.data_dir);
+        directory.starts_with(data_dir.as_deref().unwrap_or(&self.data_dir))
     }
 }
 
@@ -408,6 +434,53 @@ mod tests {
         let missing = directory.path().join("missing");
         assert!(same_path(&missing, &missing));
         assert!(!same_path(Path::new("/etc/mihomo/config.yaml"), Path::new("/etc/other.yaml")));
+        Ok(())
+    }
+
+    #[test]
+    fn config_directory_resolves_existing_parents_before_the_first_apply() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let paths = |config_path: PathBuf| MihomoPaths {
+            core_path: PathBuf::from("/usr/bin/mihomo"),
+            data_dir: directory.path().join("data"),
+            config_path,
+        };
+
+        let mut inside = paths(directory.path().join("data/../data/config.yaml"));
+        inside.resolve_relative_to(directory.path())?;
+        assert_eq!(inside.config_directory(), directory.path().join("data"));
+        assert!(inside.data_dir_contains(&inside.config_directory()));
+
+        fs::create_dir_all(directory.path().join("etc/mihomo"))?;
+        let outside = paths(directory.path().join("etc/mihomo/config.yaml"));
+        assert_eq!(
+            outside.config_directory(),
+            fs::canonicalize(directory.path().join("etc/mihomo"))?
+        );
+        assert!(!outside.data_dir_contains(&outside.config_directory()));
+
+        assert_eq!(paths(PathBuf::from("/config.yaml")).config_directory(), Path::new("/"));
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn config_directory_follows_the_file_even_when_it_leaves_the_data_directory() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let data = root.path().join("data");
+        let external = root.path().join("external");
+        fs::create_dir(&data)?;
+        fs::create_dir(&external)?;
+        fs::write(external.join("active.yaml"), "")?;
+        let paths = MihomoPaths {
+            core_path: root.path().join("mihomo"),
+            config_path: data.join("config.yaml"),
+            data_dir: data,
+        };
+        std::os::unix::fs::symlink("../external/active.yaml", &paths.config_path)?;
+        let directory = paths.config_directory();
+        assert_eq!(directory, fs::canonicalize(external)?);
+        assert!(!paths.data_dir_contains(&directory));
         Ok(())
     }
 

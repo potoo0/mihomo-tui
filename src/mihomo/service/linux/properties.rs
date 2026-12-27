@@ -4,6 +4,7 @@ use anyhow::{Context, Result};
 use zbus::{Connection, DeserializeDict, OwnedObjectPath, Type};
 
 use super::template::MANAGED_BY;
+use crate::mihomo::paths::normalize_path;
 use crate::mihomo::process::find_external;
 use crate::mihomo::{CoreStatus, MihomoPaths, ServiceConfig, ServiceStatus};
 
@@ -26,6 +27,7 @@ pub struct UnitProperties {
     #[zbus(rename = "MainPID")]
     pub main_pid: u32,
     pub exec_start: Vec<ExecCommand>,
+    pub environment: Vec<String>,
 }
 
 impl UnitProperties {
@@ -106,9 +108,25 @@ impl UnitProperties {
             managed,
             unit_path,
             path_matches: paths.as_ref().map(|paths| paths.compare(&config.paths)),
+            config_path_allowed: paths
+                .as_ref()
+                .is_some_and(|paths| config_path_allowed(paths, &self.environment)),
             paths,
         }
     }
+}
+
+fn config_path_allowed(paths: &MihomoPaths, environment: &[String]) -> bool {
+    let directory = paths.config_directory();
+    if paths.data_dir_contains(&directory) {
+        return true;
+    }
+    let Some(value) = environment.iter().rev().find_map(|var| var.strip_prefix("SAFE_PATHS="))
+    else {
+        return false;
+    };
+    std::env::split_paths(value)
+        .any(|root| root.is_absolute() && directory.starts_with(normalize_path(&root)))
 }
 
 #[cfg(test)]
@@ -120,7 +138,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dbus_properties_preserve_argument_boundaries() -> Result<()> {
+    fn dbus_properties_preserve_argument_and_environment_boundaries() -> Result<()> {
         let config = ServiceConfig {
             paths: MihomoPaths {
                 core_path: "/opt/my core/mihomo".into(),
@@ -147,6 +165,7 @@ mod tests {
             ("NeedDaemonReload", Variant::from(false)),
             ("MainPID", Variant::from(42u32)),
             ("ExecStart", Variant::from(commands)),
+            ("Environment", Variant::from(vec!["SAFE_PATHS=/etc/my config", "OTHER=a b"])),
             ("Unrelated", Variant::from(7u32)),
         ]);
         let message = Message::method_call("/", "GetAll").build(&properties)?;
@@ -163,7 +182,13 @@ mod tests {
         let mut unit: UnitProperties = message.body().deserialize()?;
         unit.active_state = "inactive".into();
         unit.main_pid = 0;
-        assert_eq!(unit.service_status(&config).paths_match(), Some(true));
+        unit.environment = vec!["OTHER=value SAFE_PATHS=/etc".into()];
+        let status = unit.service_status(&config);
+        assert_eq!(status.paths_match(), Some(true));
+        assert_eq!(
+            status.paths_warning(),
+            Some(crate::mihomo::service::status::ServicePathsWarning::ConfigPathNotAllowed)
+        );
         Ok(())
     }
 
@@ -189,5 +214,30 @@ mod tests {
             assert_eq!(unit.running_pid(), None);
         }
         Ok(())
+    }
+
+    #[test]
+    fn config_directory_must_be_under_data_dir_or_safe_paths() {
+        let mut paths = MihomoPaths {
+            core_path: "/usr/bin/mihomo".into(),
+            data_dir: "/var/lib/mihomo".into(),
+            config_path: "/etc/mihomo/config.yaml".into(),
+        };
+        for variable in [
+            "FOO=bar",
+            "SAFE_PATHS=",
+            "SAFE_PATHS=:/opt:",
+            "SAFE_PATHS=/etc/miho",
+            "OTHER_SAFE_PATHS=/etc",
+            "OTHER=value SAFE_PATHS=/etc",
+        ] {
+            assert!(!config_path_allowed(&paths, &[variable.into()]), "{variable}");
+        }
+        for value in ["/etc/mihomo", "/etc", "/opt:/etc/mihomo", "/other dir:/etc/mihomo"] {
+            let env = ["FOO=bar".into(), format!("SAFE_PATHS={value}"), "BAR=baz".into()];
+            assert!(config_path_allowed(&paths, &env), "{value}");
+        }
+        paths.config_path = "/var/lib/mihomo/config.yaml".into();
+        assert!(config_path_allowed(&paths, &[]));
     }
 }

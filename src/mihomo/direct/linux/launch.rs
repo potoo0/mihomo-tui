@@ -1,6 +1,7 @@
+use std::ffi::OsStr;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio, id};
 use std::time::Duration;
 use std::{fs, thread};
@@ -42,6 +43,11 @@ impl Direct {
             .arg(&paths.data_dir)
             .arg("-f")
             .arg(&prepared.config_path)
+            // Mihomo reloads only files below its data directory or one of `SAFE_PATHS`.
+            .env(
+                "SAFE_PATHS",
+                safe_paths(&prepared.config_path, std::env::var_os("SAFE_PATHS").as_deref()),
+            )
             .stdin(Stdio::null());
         // Runs in the child between fork and exec: umask makes the files Mihomo creates
         // private, and setsid detaches it from the TUI's terminal and process group.
@@ -111,4 +117,16 @@ impl Direct {
         );
         Ok(())
     }
+}
+
+/// The `SAFE_PATHS` value for a Core started by this backend: the configuration directory,
+/// followed by whatever the environment already lists.
+pub fn safe_paths(config_path: &Path, inherited: Option<&OsStr>) -> String {
+    let directory = config_path.parent().unwrap_or(config_path);
+    let mut value = directory.to_string_lossy().into_owned();
+    if let Some(inherited) = inherited.filter(|inherited| !inherited.is_empty()) {
+        value.push(':');
+        value.push_str(&inherited.to_string_lossy());
+    }
+    value
 }

@@ -111,7 +111,7 @@ impl ServiceComponent {
             lines.push(notice_line(t!("service.not_loaded")));
         }
         if let Some(warning) = service.paths_warning() {
-            let message = t!(warning.message_key());
+            let message = t!(warning.message_key(), command = command);
             lines.push(notice_line(message));
             if let (Some(paths), Some(matches)) = (&service.paths, service.path_matches) {
                 push_paths(&mut lines, paths, Some(matches));

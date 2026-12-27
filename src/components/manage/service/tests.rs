@@ -82,6 +82,7 @@ fn unit_status(component: &ServiceComponent) -> ServiceStatus {
         unit_path: Some("/etc/systemd/system/mihomo-tui.service".into()),
         paths: Some(config.paths.clone()),
         path_matches: Some(config.paths.compare(&config.paths)),
+        config_path_allowed: true,
     }
 }
 
@@ -110,9 +111,45 @@ fn unit_details_include_only_differing_service_paths_in_the_warning() -> Result<
     assert!(details.contains(t!("ui.yes").as_ref()));
     let notices = component.notices();
     assert_eq!(notices.len(), 2);
-    assert_eq!(notices[0].to_string(), format!("⚠ {}", t!("service.paths_mismatch")));
+    assert_eq!(
+        notices[0].to_string(),
+        format!("⚠ {}", t!("service.paths_mismatch", command = "mihomo-tui core install"))
+    );
     assert!(!notices[1].to_string().starts_with('⚠'));
     assert!(notices[1].to_string().contains("/other/config.yaml"));
+    Ok(())
+}
+
+#[test]
+fn warning_fits_the_minimum_terminal_and_clears_on_refresh() -> Result<()> {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use ratatui::style::Color;
+
+    let mut component = service_component()?;
+    let mut unit = unit_status(&component);
+    unit.config_path_allowed = false;
+    poll(&mut component, CoreStatus::Stopped, unit);
+    let lines = component.details();
+    assert_eq!(lines[2].width(), 0);
+    let warning = lines[3].to_string();
+    assert!(warning.contains("SAFE_PATHS"));
+    assert!(warning.contains("`mihomo-tui core install`"));
+    assert_eq!(lines[4].width(), 0);
+    assert_eq!(lines[5].to_string(), "Mihomo");
+    // The header and the Manage tab border leave 78 × 15 cells at 80 × 18.
+    let mut terminal = Terminal::new(TestBackend::new(78, 15))?;
+    terminal.draw(|frame| component.draw(frame, frame.area()).unwrap())?;
+    let buffer = terminal.backend().buffer();
+    let text = buffer.content.iter().map(|cell| cell.symbol()).collect::<String>();
+    assert!(text.contains("SAFE_PATHS"));
+    assert!(text.contains("`mihomo-tui core install`"));
+    assert!(buffer.content.iter().any(|cell| cell.symbol() == "⚠" && cell.fg == Color::Yellow));
+
+    let fixed = unit_status(&component);
+    poll(&mut component, CoreStatus::Running(42), fixed);
+    terminal.draw(|frame| component.draw(frame, frame.area()).unwrap())?;
+    assert!(!terminal.backend().buffer().content.iter().any(|cell| cell.fg == Color::Yellow));
     Ok(())
 }
 
