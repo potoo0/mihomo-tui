@@ -14,6 +14,7 @@ pub mod go_build_info;
 pub mod id;
 pub mod json;
 pub mod json5_formatter;
+pub mod net;
 #[cfg(core_manage)]
 pub mod selection;
 #[cfg(core_manage)]

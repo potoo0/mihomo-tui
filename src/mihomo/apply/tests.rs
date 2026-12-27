@@ -1,11 +1,12 @@
 use std::fs;
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::process::Command;
 use std::time::Duration;
 
 use anyhow::Result;
 use tokio::sync::mpsc;
 
-use super::linux::run_validation;
+use super::linux::{copy_geo_asset, run_validation, scratch_home};
 use super::{ApplyEvent, ApplyProfile, ApplyStep, ApplyTarget};
 use crate::config::{MihomoApiConfig, MihomoApiEndpoint};
 
@@ -48,6 +49,72 @@ async fn a_failed_api_check_keeps_the_written_configuration_and_reports_reload()
     assert!(matches!(events.try_recv()?, ApplyEvent::Started(ApplyStep::Reload)));
     assert!(error.to_string().contains("Restart the Core"));
     assert!(format!("{error:#}").contains("GET /version"));
+    Ok(())
+}
+
+#[test]
+fn the_scratch_home_links_only_the_first_match_for_each_geo_database() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    let selected = ["Country.mmdb", "aSn.MMDB", "geoip.dat", "GeoSite.dat"];
+    let skipped = ["geoip.metadb", "geoip.db", "geosite.dat", "cache.db"];
+    for name in skipped.into_iter().chain(selected) {
+        fs::write(data.path().join(name), name)?;
+    }
+    fs::create_dir(data.path().join("rules"))?;
+
+    let home = scratch_home(data.path())?;
+    assert_eq!(fs::read_dir(home.path())?.count(), selected.len());
+    for name in selected {
+        let source = fs::metadata(data.path().join(name))?;
+        let linked = fs::metadata(home.path().join(name))?;
+        assert_eq!((linked.dev(), linked.ino()), (source.dev(), source.ino()));
+    }
+    assert_eq!(fs::metadata(home.path())?.permissions().mode() & 0o777, 0o700);
+
+    // Without a data directory the check downloads whatever the configuration needs.
+    let empty = scratch_home(&data.path().join("missing"))?;
+    assert_eq!(fs::read_dir(empty.path())?.count(), 0);
+    Ok(())
+}
+
+#[test]
+fn mmdb_aliases_follow_filename_order_and_skip_directories() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    fs::create_dir(data.path().join("Country.mmdb"))?;
+    fs::write(data.path().join("geoip.db"), "db")?;
+    fs::write(data.path().join("geoip.metadb"), "metadb")?;
+    let home = scratch_home(data.path())?;
+    assert_eq!(fs::read_to_string(home.path().join("geoip.db"))?, "db");
+    assert!(!home.path().join("geoip.metadb").exists());
+
+    fs::remove_file(data.path().join("geoip.db"))?;
+    let home = scratch_home(data.path())?;
+    assert_eq!(fs::read_to_string(home.path().join("geoip.metadb"))?, "metadb");
+    Ok(())
+}
+
+#[test]
+fn a_relative_geo_symlink_is_copied_as_a_regular_file() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    fs::write(data.path().join("database"), "geo")?;
+    symlink("database", data.path().join("GeoSite.dat"))?;
+
+    let home = scratch_home(data.path())?;
+    let asset = home.path().join("GeoSite.dat");
+    assert!(!asset.is_symlink());
+    assert_eq!(fs::read_to_string(asset)?, "geo");
+    Ok(())
+}
+
+#[test]
+fn failed_geo_copy_leaves_no_partial_database() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("missing");
+    let destination = dir.path().join("Country.mmdb");
+    fs::write(&destination, "partial")?;
+    copy_geo_asset(&source, &destination)?;
+    assert!(!destination.try_exists()?);
+    copy_geo_asset(&source, &destination)?;
     Ok(())
 }
 

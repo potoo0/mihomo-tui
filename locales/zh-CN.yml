@@ -225,6 +225,7 @@ profile.delete_scope: 源文件和共享覆写会保留。
 profile.busy: 配置方案正在更新
 profile.wait_for_update: 请等待更新完成后再编辑或删除此方案。
 profile.view.candidate_changed: 预览已更新 · 请再次按回车应用
+profile.view.unprotected_api: Mihomo API 监听所有网络接口，且未设置密钥。
 profile.view.applied: 已应用配置方案
 profile.view.step.validate: 校验
 profile.view.step.write: 写入

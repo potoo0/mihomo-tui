@@ -70,6 +70,9 @@ impl Service {
         // Refuse to start without a configuration: Mihomo would write a default one as root
         // and run with it, which looks healthy but proxies nothing.
         self.config.paths.check_files(ConfigRequirement::Required)?;
+        if let Some(warning) = crate::mihomo::endpoint::check(&self.api, &self.config.paths) {
+            tracing::warn!(unit = %self.config.unit_name, "{warning}");
+        }
         self.control_unit(action)
     }
 

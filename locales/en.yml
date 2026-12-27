@@ -225,6 +225,7 @@ profile.delete_scope: The source file and shared overrides are kept.
 profile.busy: Profile is updating
 profile.wait_for_update: Wait for the source update to finish before editing or deleting this profile.
 profile.view.candidate_changed: Preview updated · Press Enter again to apply
+profile.view.unprotected_api: Mihomo API listens on all interfaces without a secret.
 profile.view.applied: Profile applied
 profile.view.step.validate: Validate
 profile.view.step.write: Write

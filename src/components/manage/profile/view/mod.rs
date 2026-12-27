@@ -20,6 +20,7 @@ use super::poll;
 use crate::app::action::{Action, ManageAction};
 use crate::components::manage::ManagePopupId;
 use crate::components::{Component, ComponentContext, PopupComponent, PopupId};
+use crate::config::MihomoApiConfig;
 use crate::mihomo::{
     ApplyEvent, ApplyProfile, ApplyStep, BackendError, CoreManager, ProfileApplier,
 };
@@ -33,6 +34,7 @@ pub struct ProfileViewComponent {
     // Configuration and shared handles.
     actions: mpsc::UnboundedSender<Action>,
     applier: Option<Arc<dyn ProfileApplier>>,
+    api: MihomoApiConfig,
 
     // Candidate generation.
     profile_storage: ProfileStorage,
@@ -83,6 +85,7 @@ impl ProfileViewComponent {
         Self {
             actions: ctx.actions.clone(),
             applier: CoreManager::new(&ctx.config).map(CoreManager::into_applier),
+            api: ctx.config.mihomo.clone(),
             profile_storage: ProfileStorage::for_current_user(),
             view: None,
         }
@@ -94,7 +97,7 @@ impl ProfileViewComponent {
 
     fn open_preview(&mut self, profile: &ProfileEntry) {
         let id = profile.id.clone();
-        let receiver = load_candidate(self.profile_storage.clone(), id.clone());
+        let receiver = load_candidate(self.profile_storage.clone(), id.clone(), self.api.clone());
         self.view = Some(View {
             id,
             name: profile.metadata.name.clone(),
@@ -225,17 +228,18 @@ impl ProfileViewComponent {
     fn check_before_apply(&mut self) -> Option<Action> {
         self.applier.as_ref()?;
         let view = self.view.as_mut()?;
-        let receiver = load_candidate(self.profile_storage.clone(), view.id.clone());
+        let receiver =
+            load_candidate(self.profile_storage.clone(), view.id.clone(), self.api.clone());
         view.notice = None;
         view.stage = Stage::Checking(receiver);
         Some(Action::RefreshShortcuts)
     }
 }
 
-fn load_candidate(storage: ProfileStorage, id: String) -> CandidateReceiver {
+fn load_candidate(storage: ProfileStorage, id: String, api: MihomoApiConfig) -> CandidateReceiver {
     let (sender, receiver) = oneshot::channel();
     tokio::task::spawn_blocking(move || {
-        let _ = sender.send(Candidate::load(&storage, &id));
+        let _ = sender.send(Candidate::load(&storage, &id, &api));
     });
     receiver
 }

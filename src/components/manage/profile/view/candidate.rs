@@ -1,33 +1,41 @@
+use std::io::Write;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use ratatui::text::Span;
-use sha2::{Digest as _, Sha256};
 use tempfile::NamedTempFile;
 
 use crate::app::action::Action;
+use crate::config::MihomoApiConfig;
+use crate::mihomo::endpoint;
 use crate::store::manage::profile::ProfileStorage;
-use crate::utils::atomic_file;
 use crate::utils::editor::resolve_viewer;
+use crate::utils::{atomic_file, sha256};
 
 pub(super) struct Candidate {
     pub(super) file: NamedTempFile,
     pub(super) yaml: Arc<str>,
-    pub(super) digest: [u8; 32],
+    /// Lowercase hex SHA-256 of `yaml`.
+    pub(super) digest: String,
     pub(super) total_lines: usize,
     pub(super) max_width: usize,
+    pub(super) unprotected_api: bool,
 }
 
 impl Candidate {
-    pub(super) fn load(storage: &ProfileStorage, id: &str) -> Result<Self> {
-        let file = storage.prepare_candidate(id)?;
-        let yaml = std::fs::read_to_string(file.path())
-            .context("Could not read the generated candidate")?;
-        let digest = Sha256::digest(yaml.as_bytes()).into();
+    pub(super) fn load(storage: &ProfileStorage, id: &str, api: &MihomoApiConfig) -> Result<Self> {
+        let (yaml, unprotected_api) = compose(storage, id, api)?;
+        let mut file = tempfile::Builder::new()
+            .prefix("mihomo-profile-candidate-")
+            .suffix(".yaml")
+            .tempfile()
+            .context("Could not create the candidate file")?;
+        file.write_all(yaml.as_bytes()).context("Could not write the candidate file")?;
+        let digest = sha256::hex(yaml.as_bytes());
         let (total_lines, max_width) = yaml
             .lines()
             .fold((0, 0), |(count, width), line| (count + 1, width.max(Span::raw(line).width())));
-        Ok(Self { file, yaml: yaml.into(), digest, total_lines, max_width })
+        Ok(Self { file, yaml: yaml.into(), digest, total_lines, max_width, unprotected_api })
     }
 
     pub(super) fn open_in_viewer(&self) -> Result<Action> {
@@ -36,6 +44,15 @@ impl Candidate {
             .context("Could not write the candidate file")?;
         Ok(Action::SpawnExternalEditor { editor: resolve_viewer(), filepath: path.to_owned() })
     }
+}
+
+/// The YAML Apply writes and whether its API listener warrants a warning.
+fn compose(storage: &ProfileStorage, id: &str, api: &MihomoApiConfig) -> Result<(String, bool)> {
+    let config = storage.compose_candidate(id)?;
+    let config =
+        endpoint::inject(config, api).context("Could not inject the Mihomo API endpoint")?;
+    let yaml = yaml_serde::to_string(&config).context("Could not render the Profile candidate")?;
+    Ok((yaml, endpoint::has_unprotected_wildcard(&config)))
 }
 
 #[cfg(test)]
@@ -65,9 +82,14 @@ mod tests {
         )?;
         storage.update_overrides(&id, vec![first, last])?;
 
-        let yaml = Candidate::load(&storage, &id)?.yaml;
+        let api = MihomoApiConfig {
+            endpoint: "http://127.0.0.1:9090".parse()?,
+            secret: Some("sample-value".into()),
+        };
+        let (yaml, _) = compose(&storage, &id, &api)?;
         let yaml: yaml_serde::Value = yaml_serde::from_str(&yaml)?;
         assert_eq!(yaml["mixed-port"].as_u64(), Some(7892));
+        assert_eq!(yaml["secret"].as_str(), Some("sample-value"));
         assert_eq!(yaml["rules"][0].as_str(), Some("DOMAIN,example.test,DIRECT"));
         assert_eq!(yaml["rules"][1].as_str(), Some("MATCH,REJECT"));
 
@@ -86,7 +108,8 @@ mod tests {
             },
             &SourceSnapshot::try_from(b"mixed-port: 7890\n".to_vec())?,
         )?;
-        let candidate = Candidate::load(&storage, &id)?;
+        let api = MihomoApiConfig { endpoint: "http://127.0.0.1:9090".parse()?, secret: None };
+        let candidate = Candidate::load(&storage, &id, &api)?;
         let path = candidate.file.path().to_owned();
         std::fs::write(&path, "modified")?;
         let action = candidate.open_in_viewer()?;

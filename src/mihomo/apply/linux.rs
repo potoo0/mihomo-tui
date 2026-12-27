@@ -1,7 +1,7 @@
 //! Steps shared by the Linux backends that apply a Profile to the Core's configuration file.
 
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -26,6 +26,14 @@ use crate::mihomo::{BackendError, MihomoPaths, ProtectedProfileApply};
 /// Mihomo normally checks a configuration in well under a second; the limit only has to
 /// cover a first run that still downloads geodata.
 const VALIDATION_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Each group names one database. Mihomo takes the first match in filename order.
+const GEO_ASSETS: &[&[&str]] = &[
+    &["geoip.metadb", "Country.mmdb", "geoip.db"],
+    &["ASN.mmdb"],
+    &["GeoIP.dat"],
+    &["GeoSite.dat"],
+];
 
 const RELOAD_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -100,17 +108,57 @@ impl ApplyProfile {
 
 /// Runs Mihomo's `-t` check in a private scratch home before replacing the live configuration.
 /// A check that does not finish within `VALIDATION_TIMEOUT` is killed.
-pub fn validate(_paths: &MihomoPaths, executable: &Path, yaml: &str) -> Result<()> {
-    let home = Builder::new()
-        .prefix("mihomo-validate-")
-        .permissions(fs::Permissions::from_mode(0o700))
-        .tempdir()
-        .context("Create validation directory")?;
+pub fn validate(paths: &MihomoPaths, executable: &Path, yaml: &str) -> Result<()> {
+    let home = scratch_home(&paths.data_dir)?;
     let candidate = home.path().join("config.yaml");
     fs::write(&candidate, yaml).context("Write validation file")?;
     let mut command = Command::new(executable);
     command.current_dir(home.path()).args(["-t", "-d"]).arg(home.path()).arg("-f").arg(&candidate);
     run_validation(command, VALIDATION_TIMEOUT)
+}
+
+/// Seed the validation home with the same geo databases Mihomo would select in `data_dir`.
+pub fn scratch_home(data_dir: &Path) -> Result<tempfile::TempDir> {
+    let home = Builder::new()
+        .prefix("mihomo-validate-")
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir()
+        .context("Create validation directory")?;
+    // Mihomo can download missing assets if the data directory is absent or unreadable.
+    let Ok(entries) = fs::read_dir(data_dir) else { return Ok(home) };
+    let mut names: Vec<_> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    names.sort_unstable();
+    for aliases in GEO_ASSETS {
+        let Some(name) = names.iter().find(|name| {
+            aliases.iter().any(|alias| name.eq_ignore_ascii_case(alias))
+                && data_dir.join(name).is_file()
+        }) else {
+            continue;
+        };
+        let source = data_dir.join(name);
+        let destination = home.path().join(name);
+        // Mihomo -t unlinks invalid databases before replacing them. Copy through symlinks
+        // because relative targets would resolve from the scratch directory.
+        if source.is_symlink() || fs::hard_link(&source, &destination).is_err() {
+            copy_geo_asset(&source, &destination)?;
+        }
+    }
+    Ok(home)
+}
+
+/// Leave missing assets for Mihomo to download, never a partial copy in the scratch home.
+pub fn copy_geo_asset(source: &Path, destination: &Path) -> Result<()> {
+    if fs::copy(source, destination).is_err()
+        && let Err(error) = fs::remove_file(destination)
+        && error.kind() != ErrorKind::NotFound
+    {
+        return Err(error)
+            .with_context(|| format!("Remove incomplete geo database {destination:?}"));
+    }
+    Ok(())
 }
 
 /// Capture both streams in a file so a full pipe cannot block the child while we poll.

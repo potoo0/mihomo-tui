@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::net::IpAddr;
 
 use anyhow::{Context, Result, anyhow};
 use yaml_serde::{Mapping, Value};
@@ -53,34 +52,9 @@ fn override_bind_address(config: &mut Mapping) {
     if yaml_merge::get(config, "allow-lan").and_then(Value::as_bool) == Some(true)
         && yaml_merge::get(config, "bind-address")
             .and_then(Value::as_str)
-            .is_some_and(is_loopback_bind_address)
+            .is_some_and(crate::utils::net::is_loopback_address)
     {
         config.insert("bind-address".into(), "*".into());
-    }
-}
-
-fn is_loopback_bind_address(address: &str) -> bool {
-    let address = address.trim();
-    let address =
-        address.strip_prefix('[').and_then(|inner| inner.strip_suffix(']')).unwrap_or(address);
-    if address.eq_ignore_ascii_case("localhost")
-        || address.parse::<IpAddr>().is_ok_and(|address| address.is_loopback())
-    {
-        return true;
-    }
-
-    // IPv4 also accepts shortened forms such as 127.1 and 127.0.1.
-    let mut octets = address.split('.').map(str::parse::<u32>);
-    if octets.next() != Some(Ok(127)) {
-        return false;
-    }
-    match (octets.next(), octets.next(), octets.next(), octets.next()) {
-        (Some(Ok(rest)), None, None, None) => rest <= 0x00ff_ffff,
-        (Some(Ok(second)), Some(Ok(rest)), None, None) => second <= 0xff && rest <= 0xffff,
-        (Some(Ok(second)), Some(Ok(third)), Some(Ok(fourth)), None) => {
-            second <= 0xff && third <= 0xff && fourth <= 0xff
-        }
-        _ => false,
     }
 }
 

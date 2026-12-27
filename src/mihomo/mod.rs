@@ -12,6 +12,7 @@ use crate::config::{Config, ManageConfig, MihomoApiConfig};
 mod apply;
 mod direct;
 pub mod download;
+pub mod endpoint;
 #[cfg(target_os = "linux")]
 mod file;
 mod paths;

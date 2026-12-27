@@ -9,8 +9,8 @@ use const_format::concatcp;
 use reqwest::header::USER_AGENT;
 use serde::{Deserialize, Serialize};
 use strum::{EnumDiscriminants, EnumIter, IntoStaticStr};
-use tempfile::NamedTempFile;
 use url::Url;
+use yaml_serde::Mapping;
 
 use super::compose::compose_config;
 use super::overrides::OverrideStorage;
@@ -146,7 +146,9 @@ impl ProfileStorage {
         .await?
     }
 
-    pub fn prepare_candidate(&self, id: &str) -> Result<NamedTempFile> {
+    /// Composes the Profile and its bound overrides. The Mihomo API endpoint is injected by
+    /// the caller, so the store stays independent of the active `mihomo-api` configuration.
+    pub fn compose_candidate(&self, id: &str) -> Result<Mapping> {
         let directory = self.profile_directory(id)?;
         let metadata = read_metadata(&directory.join(PROFILE_METADATA_FILE))?;
         let snapshot = directory.join(PROFILE_SOURCE_FILE);
@@ -158,16 +160,7 @@ impl ProfileStorage {
             storage.load(id).with_context(|| format!("Could not load bound override {id}"))
         });
         let overrides = overrides.collect::<Result<Vec<_>>>()?;
-        let config = compose_config(source, overrides).context("Could not compose profile")?;
-
-        let mut candidate = tempfile::Builder::new()
-            .prefix("mihomo-profile-candidate-")
-            .suffix(".yaml")
-            .tempfile()
-            .context("Could not create the candidate file")?;
-        yaml_serde::to_writer(candidate.as_file_mut(), &config)
-            .context("Could not write the candidate file")?;
-        Ok(candidate)
+        compose_config(source, overrides).context("Could not compose profile")
     }
 
     pub fn create(&self, metadata: &ProfileMetadata, snapshot: &SourceSnapshot) -> Result<String> {
@@ -460,11 +453,11 @@ mod tests {
             },
             &snapshot,
         )?;
-        let error = storage.prepare_candidate(&id).unwrap_err();
+        let error = storage.compose_candidate(&id).unwrap_err();
         assert!(error.to_string().contains("Could not load bound override override-missing"));
 
         fs::remove_file(storage.profile_directory(&id)?.join(PROFILE_SOURCE_FILE))?;
-        let error = storage.prepare_candidate(&id).unwrap_err();
+        let error = storage.compose_candidate(&id).unwrap_err();
         assert!(error.to_string().contains("Could not read source snapshot"));
         Ok(())
     }

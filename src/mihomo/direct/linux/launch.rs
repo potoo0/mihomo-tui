@@ -10,9 +10,9 @@ use rustix::fs::{Access, Mode, access};
 use rustix::process::{setsid, umask};
 
 use super::{Direct, RunningCore, State, logs};
-use crate::mihomo::BackendError;
 use crate::mihomo::paths::ConfigRequirement;
 use crate::mihomo::process::{Executable, ProcessRecord, open_pidfd};
+use crate::mihomo::{BackendError, endpoint};
 
 pub struct PreparedLaunch {
     executable: Executable,
@@ -59,6 +59,9 @@ impl Direct {
     /// Start in a private session and keep a record only if startup succeeds.
     pub(super) fn launch(&self, state: &State, prepared: PreparedLaunch) -> Result<u32> {
         let log_path = &state.paths.log;
+        if let Some(warning) = endpoint::check(&self.api, &self.config.paths) {
+            tracing::warn!("{warning}");
+        }
         let mut command = self.build_command(&prepared);
         let PreparedLaunch { executable, config_path } = prepared;
         let log = logs::rotate_and_open(log_path, self.config.log_max_archives)?;

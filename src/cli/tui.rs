@@ -5,6 +5,7 @@ use tokio::time::timeout;
 
 use super::TuiOptions;
 use crate::app::message::AppMessage;
+use crate::config::MihomoApiEndpoint;
 use crate::{api, app, config, i18n, logging};
 
 /// How long `GET /version` may take before the Core counts as unreachable.
@@ -24,6 +25,7 @@ pub(super) async fn run(options: TuiOptions) -> anyhow::Result<()> {
         runtime_path = %loaded_config.runtime_path.display(),
         "Loaded app configuration"
     );
+    warn_api_exposure(&loaded_config);
 
     let api = api::Api::new(&loaded_config)?;
     let startup_notice = probe_core(&api, &loaded_config.config).await?;
@@ -34,6 +36,22 @@ pub(super) async fn run(options: TuiOptions) -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+/// Warns once at startup when `mihomo-api` is an HTTP endpoint beyond loopback.
+///
+/// The endpoint comes from the TUI configuration, so this does not depend on a Core being
+/// managed or running; a start or restart must not repeat it.
+fn warn_api_exposure(config: &config::Config) {
+    let MihomoApiEndpoint::Http(url) = &config.mihomo.endpoint else {
+        return;
+    };
+    if !url.host_str().is_some_and(crate::utils::net::is_loopback_address) {
+        tracing::warn!(
+            endpoint = %url,
+            "The Mihomo API is not loopback; the Core is exposed to the network"
+        );
+    }
 }
 
 /// Checks that the Core answers before the terminal is taken over.

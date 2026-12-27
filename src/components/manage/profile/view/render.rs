@@ -1,6 +1,6 @@
 use anyhow::Result;
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Rect};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, BorderType, Paragraph};
@@ -8,6 +8,7 @@ use strum::VariantArray as _;
 use throbber_widgets_tui::Throbber;
 
 use super::{Notice, ProfileViewComponent, Stage, View};
+use crate::components::manage::notice_line;
 use crate::mihomo::ApplyStep;
 use crate::ui::layout::{
     TITLE_DECORATION_WIDTH, bottom_title_line_text, ellipsize, popup_area, top_title_line_text,
@@ -66,6 +67,15 @@ impl View {
 
     pub(super) fn draw_candidate(&mut self, frame: &mut Frame, area: Rect) {
         let Some(candidate) = &self.candidate else { return };
+        let area = if candidate.unprotected_api {
+            let [warning, body] =
+                Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(area);
+            frame
+                .render_widget(notice_line(rust_i18n::t!("profile.view.unprotected_api")), warning);
+            body
+        } else {
+            area
+        };
         let height = usize::from(area.height);
         let position = self.scroller.pos().min(candidate.total_lines.saturating_sub(height));
         self.scroller.length(candidate.total_lines, height).position(position);

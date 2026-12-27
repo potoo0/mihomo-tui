@@ -198,6 +198,11 @@ tab can bring it up. Mihomo keeps running after the TUI exits.
 On Linux, `service` mode reads unit properties over the D-Bus system bus and uses
 `systemctl` to install, remove and control the service. `direct` mode needs neither.
 
+`mihomo-api` and `manage.*` are independent. The TUI injects the configured API endpoint
+into the managed configuration, but it does not verify that the process listening on
+`mihomo-api` is the managed Core. Point them at the same Core if you want the TUI to display
+and reload the Core that Manage controls.
+
 Direct confirms the Mihomo executable's fingerprint on first use and whenever the binary
 or its path changes; a user-owned executable in your home directory is trusted without
 asking when its path is private and it carries no file capabilities. Stop only ever

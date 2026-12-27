@@ -3,7 +3,6 @@ use std::io::{self, Read};
 use sha2::{Digest as _, Sha256};
 
 /// Lowercase hex SHA-256 of `bytes`.
-#[cfg(test)]
 pub fn hex(bytes: &[u8]) -> String {
     to_hex(&Sha256::digest(bytes))
 }

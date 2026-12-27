@@ -53,6 +53,10 @@ async fn ready_preview(
     )?;
     let entry = storage.scan()?.entries.remove(0);
     let config = Config {
+        mihomo: MihomoApiConfig {
+            endpoint: "http://127.0.0.1:1".parse()?,
+            secret: Some("sample-value".into()),
+        },
         manage: Some(ManageConfig::Direct(DirectConfig {
             paths: MihomoPaths {
                 core_path: data.path().join("mihomo"),
@@ -105,6 +109,35 @@ async fn opening_the_viewer_preserves_preview_scroll() -> Result<()> {
     let view = popup.view.as_ref().unwrap();
     assert_eq!(view.horizontal_scroll, 1);
     assert_eq!(view.scroller.pos(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn preview_warns_about_wildcard_overrides_until_a_secret_is_injected() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    let (mut popup, _) = ready_preview(&data).await?;
+    let id = popup.view.as_ref().unwrap().id.clone();
+    let binding = popup.profile_storage.override_storage().create(&yaml_serde::from_str(
+        "name: API\noverrides: {external-controller: '0.0.0.0:8080'}",
+    )?)?;
+    popup.profile_storage.update_overrides(&id, vec![binding])?;
+    let mut terminal = Terminal::new(TestBackend::new(80, 18))?;
+    for (secret, warn) in [(None, true), (Some("sample-value".into()), false)] {
+        popup.api.secret = secret;
+        popup.handle_key_event(KeyCode::Enter.into())?;
+        wait_for_preview(&mut popup).await?;
+        terminal.draw(|frame| popup.draw(frame, frame.area()).unwrap())?;
+        let cells = terminal.backend().buffer().content();
+        let text: String = cells.iter().map(|cell| cell.symbol()).collect();
+        assert!(text.contains(rust_i18n::t!("profile.view.candidate_changed").as_ref()));
+        assert_eq!(text.contains(rust_i18n::t!("profile.view.unprotected_api").as_ref()), warn);
+        assert_eq!(
+            cells
+                .iter()
+                .any(|cell| cell.symbol() == "⚠" && cell.fg == ratatui::style::Color::Yellow),
+            warn
+        );
+    }
     Ok(())
 }
 
