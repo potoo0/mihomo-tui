@@ -23,7 +23,7 @@ impl Config {
     }
 
     pub fn validate(&self) -> Result<()> {
-        match &self.mihomo_api {
+        match &self.mihomo.endpoint {
             #[cfg(not(unix))]
             crate::config::MihomoApiEndpoint::UnixSocket(_) => {
                 bail!("Unix socket mihomo API is not supported on this platform");

@@ -96,7 +96,7 @@ pub fn load(path: Option<PathBuf>) -> anyhow::Result<LoadedConfig> {
     };
 
     if let Some(parent) = config_path.parent() {
-        config.mihomo_api.resolve_relative_to(parent);
+        config.mihomo.resolve_relative_to(parent);
         #[cfg(core_manage)]
         if let Some(manage) = &mut config.manage {
             manage.resolve_relative_to(parent)?;

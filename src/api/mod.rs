@@ -34,7 +34,7 @@ pub struct Api {
 
 impl Api {
     pub fn new(config: &Config) -> Result<Api> {
-        Self::from_endpoint(config.mihomo_api.clone(), config.mihomo_secret.clone())
+        Self::from_endpoint(config.mihomo.endpoint.clone(), config.mihomo.secret.clone())
     }
 
     pub fn from_endpoint(endpoint: MihomoApiEndpoint, secret: Option<String>) -> Result<Self> {

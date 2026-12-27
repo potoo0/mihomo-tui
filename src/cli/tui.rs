@@ -42,7 +42,7 @@ pub(super) async fn run(options: TuiOptions) -> anyhow::Result<()> {
 /// fatal. With `manage` the TUI also starts and configures the Core, so it opens anyway and
 /// explains the state in a message box.
 async fn probe_core(api: &api::Api, config: &config::Config) -> anyhow::Result<Option<AppMessage>> {
-    let endpoint = &config.mihomo_api;
+    let endpoint = &config.mihomo.endpoint;
     let error = match timeout(STARTUP_PROBE_TIMEOUT, api.get_version()).await {
         Ok(Ok(_)) => return Ok(None),
         Ok(Err(error)) => error,
@@ -82,20 +82,25 @@ mod tests {
     #[cfg(core_manage)]
     use crate::mihomo::{DirectConfig, MihomoPaths};
 
-    fn unreachable_config() -> Result<config::Config> {
+    async fn unreachable_config() -> Result<config::Config> {
+        // Bind and release a loopback port so the connection is refused immediately instead
+        // of depending on an environment-specific timeout.
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        drop(listener);
         let mut config = default_config()?;
-        config.mihomo_api = "http://127.0.0.1:1".parse()?;
+        config.mihomo.endpoint = format!("http://{address}").parse()?;
         Ok(config)
     }
 
     #[tokio::test]
     async fn an_unreachable_core_is_fatal_without_manage() -> Result<()> {
-        let config = unreachable_config()?;
+        let config = unreachable_config().await?;
         let error = probe_core(&api::Api::new(&config)?, &config).await.unwrap_err();
         assert!(
             error.to_string().starts_with(&format!(
                 "`mihomo-api` ({}) is unavailable, exiting",
-                config.mihomo_api
+                config.mihomo.endpoint
             )),
             "{error:#}"
         );
@@ -105,7 +110,7 @@ mod tests {
     #[cfg(core_manage)]
     #[tokio::test]
     async fn an_unreachable_core_is_explained_with_manage() -> Result<()> {
-        let mut config = unreachable_config()?;
+        let mut config = unreachable_config().await?;
         config.manage = Some(ManageConfig::Direct(DirectConfig {
             paths: MihomoPaths {
                 core_path: "/usr/bin/mihomo".into(),
@@ -118,8 +123,9 @@ mod tests {
             probe_core(&api::Api::new(&config)?, &config).await?.expect("a startup notice");
         assert_eq!(notice.title, "titles.core_unreachable");
         // Guidance comes first; the diagnostic chain follows on its own lines.
+        let endpoint = config.mihomo.endpoint.to_string();
         let mut lines = notice.message.lines();
-        assert!(lines.next().is_some_and(|line| line.contains("`http://127.0.0.1:1/`")));
+        assert!(lines.next().is_some_and(|line| line.contains(&endpoint)));
         assert!(lines.next().is_some_and(|line| line.contains("Manage")));
         assert!(notice.message.contains("\n\nCaused by:\n"), "{}", notice.message);
         Ok(())
@@ -129,7 +135,7 @@ mod tests {
     async fn a_reachable_core_needs_no_notice() -> Result<()> {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let mut config = default_config()?;
-        config.mihomo_api = format!("http://{}", listener.local_addr()?).parse()?;
+        config.mihomo.endpoint = format!("http://{}", listener.local_addr()?).parse()?;
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await?;
             let mut request = Vec::new();

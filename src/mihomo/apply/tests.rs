@@ -7,8 +7,7 @@ use tokio::sync::mpsc;
 
 use super::linux::run_validation;
 use super::{ApplyEvent, ApplyProfile, ApplyStep, ApplyTarget};
-use crate::config::MihomoApiEndpoint;
-use crate::mihomo::MihomoApiConfig;
+use crate::config::{MihomoApiConfig, MihomoApiEndpoint};
 
 fn request() -> (ApplyProfile, mpsc::UnboundedReceiver<ApplyEvent>) {
     let (progress, events) = mpsc::unbounded_channel();

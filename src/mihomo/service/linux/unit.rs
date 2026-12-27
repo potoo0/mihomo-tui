@@ -6,12 +6,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 
 use super::{Service, template};
+use crate::config::MihomoApiConfig;
 use crate::mihomo::file::FileMode;
 use crate::mihomo::privilege::{CommandExt, Privilege};
 use crate::mihomo::process::Executable;
-use crate::mihomo::{
-    BackendError, InstallOptions, MihomoApiConfig, ServiceBackend, ServiceConfig, ServiceStatus,
-};
+use crate::mihomo::{BackendError, InstallOptions, ServiceBackend, ServiceConfig, ServiceStatus};
 use crate::utils::signal::SigintGuard;
 
 impl ServiceConfig {
@@ -147,7 +146,7 @@ mod tests {
         let service = Service {
             config: config("mihomo-tui.service"),
             privilege: Privilege::Root,
-            api: MihomoApiConfig::from(&crate::config::default_config()?),
+            api: crate::config::default_config()?.mihomo,
         };
         let result = service.prepare_change(|| {
             // SAFETY: the guard is active and raise targets the calling thread.

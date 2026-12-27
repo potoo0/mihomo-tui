@@ -457,7 +457,10 @@ mod tests {
                 .await;
         });
         let config = Config {
-            mihomo_api: format!("http://{address}").parse()?,
+            mihomo: crate::config::MihomoApiConfig {
+                endpoint: format!("http://{address}").parse()?,
+                secret: None,
+            },
             ..crate::config::default_config()?
         };
         Api::new(&config)

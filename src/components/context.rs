@@ -30,7 +30,10 @@ impl ComponentContext {
     /// handle and retain its receiver or scheduler.
     pub fn test_ctx() -> Self {
         let config = Arc::new(Config {
-            mihomo_api: "http://127.0.0.1:1".parse().expect("valid test endpoint"),
+            mihomo: crate::config::MihomoApiConfig {
+                endpoint: "http://127.0.0.1:1".parse().expect("valid test endpoint"),
+                secret: None,
+            },
             ..crate::config::default_config().expect("default test config")
         });
         let api = Arc::new(Api::new(&config).expect("test API client"));

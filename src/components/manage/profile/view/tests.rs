@@ -12,7 +12,7 @@ use tokio::net::{TcpListener, TcpStream};
 
 use super::*;
 use crate::api::Api;
-use crate::config::{Config, ManageConfig, default_config};
+use crate::config::{Config, ManageConfig, MihomoApiConfig, default_config};
 use crate::mihomo::{DirectConfig, MihomoPaths};
 use crate::store::manage::profile::{ProfileMetadata, ProfileSource, SourceSnapshot};
 use crate::utils::atomic_file;
@@ -307,7 +307,10 @@ async fn mock_version_server(
 ) -> Result<TcpListener> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let config = Config {
-        mihomo_api: format!("http://{}", listener.local_addr()?).parse()?,
+        mihomo: MihomoApiConfig {
+            endpoint: format!("http://{}", listener.local_addr()?).parse()?,
+            secret: None,
+        },
         ..default_config()?
     };
     popup.applier = Some(Arc::new(TestApplier { api: Api::new(&config)?, path }));

@@ -21,10 +21,8 @@ use crate::models::sort::{ProxySortField, SortDir};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct Config {
-    #[cfg_attr(feature = "schema", schemars(schema_with = "json_schema::endpoint"))]
-    pub mihomo_api: MihomoApiEndpoint,
-    /// Secret for HTTP and HTTPS connections.
-    pub mihomo_secret: Option<String>,
+    #[serde(flatten)]
+    pub mihomo: MihomoApiConfig,
     /// Path to the JSON schema used by the Core configuration editor.
     pub mihomo_config_schema: Option<String>,
     /// Local Core management settings. Unavailable on Android.
@@ -61,6 +59,27 @@ pub struct Config {
 
     #[serde(default)]
     pub buffer: BufferConfig,
+}
+
+/// Mihomo controller access settings.
+///
+/// Flattened into [`Config`], so `mihomo-api` and `mihomo-secret` stay at the top level of the
+/// configuration file and existing files keep working.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Deserialize)]
+pub struct MihomoApiConfig {
+    #[cfg_attr(feature = "schema", schemars(schema_with = "json_schema::endpoint"))]
+    #[serde(rename = "mihomo-api")]
+    pub endpoint: MihomoApiEndpoint,
+    /// Secret for HTTP and HTTPS connections.
+    #[serde(rename = "mihomo-secret")]
+    pub secret: Option<String>,
+}
+
+impl MihomoApiConfig {
+    pub fn resolve_relative_to(&mut self, base: &Path) {
+        self.endpoint.resolve_relative_to(base);
+    }
 }
 
 #[cfg(core_manage)]

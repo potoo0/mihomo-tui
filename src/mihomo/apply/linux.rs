@@ -18,9 +18,10 @@ use tokio::time::timeout;
 use super::{ApplyEvent, ApplyProfile, ApplyStep};
 use crate::api::Api;
 use crate::app::action::ManageAction;
+use crate::config::MihomoApiConfig;
 use crate::mihomo::file::{self, FileMode, WriteOutcome};
 use crate::mihomo::privilege::Privilege;
-use crate::mihomo::{BackendError, MihomoApiConfig, MihomoPaths, ProtectedProfileApply};
+use crate::mihomo::{BackendError, MihomoPaths, ProtectedProfileApply};
 
 /// Mihomo normally checks a configuration in well under a second; the limit only has to
 /// cover a first run that still downloads geodata.

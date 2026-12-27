@@ -1,9 +1,10 @@
 use async_trait::async_trait;
 
 use super::{DirectConfig, DirectPaths};
+use crate::config::MihomoApiConfig;
 use crate::mihomo::{
     ApplyProfile, BackendError, BinaryIdentity, CoreAction, CoreBackend, CoreSnapshot,
-    DirectBackend, MihomoApiConfig, ProfileApplier,
+    DirectBackend, ProfileApplier,
 };
 
 const UNAVAILABLE: &str = "Direct Mihomo management is not implemented on this platform";

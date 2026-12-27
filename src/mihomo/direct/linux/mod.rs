@@ -10,10 +10,10 @@ use anyhow::{Result, anyhow};
 
 use self::state::{RunningCore, State};
 use super::{DirectConfig, DirectPaths};
+use crate::config::MihomoApiConfig;
 use crate::mihomo::process::{Executable, find_external};
 use crate::mihomo::{
     BackendError, BinaryIdentity, CoreAction, CoreBackend, CoreSnapshot, CoreStatus, DirectBackend,
-    MihomoApiConfig,
 };
 
 #[derive(Clone)]

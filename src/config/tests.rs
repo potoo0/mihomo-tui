@@ -69,8 +69,8 @@ fn test_config_default() {
     let default_config: Config = yaml_serde::from_str(DEFAULT_CONFIG).unwrap();
 
     let config = load(None).unwrap();
-    assert_eq!(config.mihomo_api, default_config.mihomo_api);
-    assert_eq!(config.mihomo_secret, default_config.mihomo_secret);
+    assert_eq!(config.mihomo.endpoint, default_config.mihomo.endpoint);
+    assert_eq!(config.mihomo.secret, default_config.mihomo.secret);
     assert_eq!(config.mihomo_repo, default_config.mihomo_repo);
     assert_eq!(config.log_file, default_config.log_file);
     assert_eq!(config.log_level, default_config.log_level);
@@ -110,8 +110,11 @@ log-level: "info"
     let mut config = load(Some(cfg_path.0.clone())).unwrap();
     config.try_apply_runtime();
 
-    assert_eq!(config.mihomo_api, MihomoApiEndpoint::Http("http://localhost".parse().unwrap()));
-    assert_eq!(config.mihomo_secret, Some("secret".to_owned()));
+    assert_eq!(
+        config.mihomo.endpoint,
+        MihomoApiEndpoint::Http("http://localhost".parse().unwrap())
+    );
+    assert_eq!(config.mihomo.secret, Some("secret".to_owned()));
     assert_eq!(config.mihomo_repo, default_mihomo_repo());
     assert_eq!(config.log_file, Some("/tmp/log.log".to_owned()));
     assert_eq!(config.log_level, Some("info".to_owned()));
@@ -232,7 +235,7 @@ fn test_load_resolves_relative_unix_socket_from_config_directory() {
 
     let config = load(Some(cfg_path.0.clone())).unwrap();
     assert_eq!(
-        config.mihomo_api,
+        config.mihomo.endpoint,
         MihomoApiEndpoint::UnixSocket(cfg_path.0.parent().unwrap().join("mihomo.sock"))
     );
 }

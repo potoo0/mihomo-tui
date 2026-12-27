@@ -11,11 +11,11 @@ use tokio::time::timeout;
 
 use self::properties::UnitProperties;
 use super::ServiceConfig;
+use crate::config::MihomoApiConfig;
 use crate::mihomo::paths::ConfigRequirement;
 use crate::mihomo::privilege::{CommandExt, Privilege};
 use crate::mihomo::{
-    BackendError, CoreAction, CoreBackend, CoreSnapshot, CoreStatus, MihomoApiConfig,
-    ServiceBackend,
+    BackendError, CoreAction, CoreBackend, CoreSnapshot, CoreStatus, ServiceBackend,
 };
 use crate::utils::signal::SigintGuard;
 

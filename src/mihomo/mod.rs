@@ -7,19 +7,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::config::{Config, ManageConfig, MihomoApiEndpoint};
-
-#[derive(Clone)]
-pub struct MihomoApiConfig {
-    endpoint: MihomoApiEndpoint,
-    secret: Option<String>,
-}
-
-impl From<&Config> for MihomoApiConfig {
-    fn from(config: &Config) -> Self {
-        Self { endpoint: config.mihomo_api.clone(), secret: config.mihomo_secret.clone() }
-    }
-}
+use crate::config::{Config, ManageConfig, MihomoApiConfig};
 
 mod apply;
 mod direct;
@@ -167,7 +155,7 @@ pub enum CoreManager {
 impl CoreManager {
     pub fn new(config: &Config) -> Option<Self> {
         let manage = config.manage.as_ref()?;
-        let api = MihomoApiConfig::from(config);
+        let api = config.mihomo.clone();
         Some(match manage {
             ManageConfig::Direct(direct) => Self::Direct(DirectBackend::new(direct.clone(), api)),
             ManageConfig::Service(service) => {

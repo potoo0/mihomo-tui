@@ -1,9 +1,10 @@
 use async_trait::async_trait;
 
 use super::{InstallOptions, ServiceConfig, ServiceStatus};
+use crate::config::MihomoApiConfig;
 use crate::mihomo::{
-    ApplyProfile, BackendError, CoreAction, CoreBackend, CoreSnapshot, MihomoApiConfig,
-    ProfileApplier, ServiceBackend,
+    ApplyProfile, BackendError, CoreAction, CoreBackend, CoreSnapshot, ProfileApplier,
+    ServiceBackend,
 };
 
 const UNAVAILABLE: &str = "System service management is not implemented on this platform";
