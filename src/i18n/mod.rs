@@ -105,6 +105,8 @@ fn column_key(title: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+
     use strum::IntoEnumIterator;
 
     use super::*;
@@ -145,14 +147,16 @@ mod tests {
         assert!(yaml_serde::from_str::<Language>("invalid").is_err());
     }
 
+    fn catalog(source: &str) -> BTreeMap<String, yaml_serde::Value> {
+        // Mapping rejects duplicate keys before sorting the catalog for comparison.
+        let entries: yaml_serde::Mapping = yaml_serde::from_str(source).unwrap();
+        entries.into_iter().map(|(key, value)| (key.as_str().unwrap().to_owned(), value)).collect()
+    }
+
     #[test]
     fn locale_catalogs_have_matching_keys_and_placeholders() {
-        use std::collections::{BTreeMap, BTreeSet};
-
-        let english: BTreeMap<String, yaml_serde::Value> =
-            yaml_serde::from_str(include_str!("../../locales/en.yml")).unwrap();
-        let chinese: BTreeMap<String, yaml_serde::Value> =
-            yaml_serde::from_str(include_str!("../../locales/zh-CN.yml")).unwrap();
+        let english = catalog(include_str!("../../locales/en.yml"));
+        let chinese = catalog(include_str!("../../locales/zh-CN.yml"));
         assert_eq!(english.keys().collect::<Vec<_>>(), chinese.keys().collect::<Vec<_>>());
 
         fn placeholders(text: &str) -> BTreeSet<&str> {
@@ -188,12 +192,8 @@ mod tests {
 
     #[test]
     fn localized_column_titles_are_unambiguous_and_token_safe_filter_aliases() {
-        use std::collections::BTreeMap;
-
-        let english: BTreeMap<String, yaml_serde::Value> =
-            yaml_serde::from_str(include_str!("../../locales/en.yml")).unwrap();
-        let chinese: BTreeMap<String, yaml_serde::Value> =
-            yaml_serde::from_str(include_str!("../../locales/zh-CN.yml")).unwrap();
+        let english = catalog(include_str!("../../locales/en.yml"));
+        let chinese = catalog(include_str!("../../locales/zh-CN.yml"));
 
         for (locale, catalog) in [("en", &english), ("zh-CN", &chinese)] {
             let mut aliases = BTreeMap::new();

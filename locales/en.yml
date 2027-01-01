@@ -107,9 +107,6 @@ ui.none: None
 ui.configuration: Configuration
 ui.overrides: Overrides
 ui.tui_config: TUI configuration file
-common.no: 'no'
-common.yes: 'yes'
-
 ui.no: 'no'
 ui.yes: 'yes'
 ui.confirm_delete: 'Delete `%{name}`?'

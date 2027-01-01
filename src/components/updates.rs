@@ -249,7 +249,7 @@ impl Component for UpdatesComponent {
         frame.render_widget(block, area);
 
         let state = self.snapshot();
-        let restart = if self.auto_restart { "common.yes" } else { "common.no" };
+        let restart = if self.auto_restart { "ui.yes" } else { "ui.no" };
         let lines = vec![
             Line::from(vec![
                 Span::raw(rust_i18n::t!("updates.auto_restart_prompt")),

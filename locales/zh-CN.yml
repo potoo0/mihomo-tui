@@ -107,9 +107,6 @@ ui.none: 无
 ui.configuration: 配置文件
 ui.overrides: 覆写
 ui.tui_config: TUI 配置文件
-common.no: 否
-common.yes: 是
-
 ui.no: 否
 ui.yes: 是
 ui.confirm_delete: '确定删除 `%{name}`？'
@@ -438,7 +435,7 @@ shortcuts.width: 宽度
 shortcuts.width_short: 宽
 shortcuts.yank: 粘贴
 shortcuts.yes: 确定
-shortcuts.tab: tab
+shortcuts.tab: 切换页签
 shortcuts.toggle_binding: 绑定/解绑
 shortcuts.reorder: 排序
 shortcuts.overrides: 覆写
