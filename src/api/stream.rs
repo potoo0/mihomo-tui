@@ -49,9 +49,8 @@ async fn connect_websocket(
             }
             Ok(Box::pin(ws))
         }
-        MihomoApiEndpoint::UnixSocket(path) => {
-            #[cfg(unix)]
-            {
+        MihomoApiEndpoint::UnixSocket(path) => cfg_select! {
+            unix => {{
                 let socket = tokio::net::UnixStream::connect(path)
                     .await
                     .with_context(|| format!("Fail to connect Unix socket `{}`", path.display()))?;
@@ -59,16 +58,14 @@ async fn connect_websocket(
                     .await
                     .context("Fail to complete websocket handshake over Unix socket")?;
                 Ok(Box::pin(ws))
-            }
-            #[cfg(not(unix))]
-            anyhow::bail!(
+            }}
+            _ => anyhow::bail!(
                 "Unix socket mihomo API `{}` is not supported on this platform",
                 path.display()
-            )
-        }
-        MihomoApiEndpoint::WindowsNamedPipe(pipe) => {
-            #[cfg(windows)]
-            {
+            ),
+        },
+        MihomoApiEndpoint::WindowsNamedPipe(pipe) => cfg_select! {
+            windows => {{
                 let socket = tokio::net::windows::named_pipe::ClientOptions::new()
                     .open(pipe)
                     .with_context(|| format!("Fail to connect Windows named pipe `{pipe}`"))?;
@@ -76,12 +73,11 @@ async fn connect_websocket(
                     .await
                     .context("Fail to complete websocket handshake over Windows named pipe")?;
                 Ok(Box::pin(ws))
-            }
-            #[cfg(not(windows))]
-            anyhow::bail!(
+            }}
+            _ => anyhow::bail!(
                 "Windows named pipe mihomo API `{pipe}` is not supported on this platform"
-            )
-        }
+            ),
+        },
     }
 }
 

@@ -198,25 +198,24 @@ pub fn restart_app_with_args(
     exe_path: &Path,
     args: impl IntoIterator<Item = std::ffi::OsString>,
 ) -> Result<RestartOutcome> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        use std::process::Command;
+    cfg_select! {
+        unix => {
+            use std::os::unix::process::CommandExt;
+            use std::process::Command;
 
-        let err = Command::new(exe_path).args(args).exec();
-        return Err(anyhow!("failed to exec {}: {err}", exe_path.display()));
+            let err = Command::new(exe_path).args(args).exec();
+            Err(anyhow!("failed to exec {}: {err}", exe_path.display()))
+        }
+        windows => {
+            // A new TUI in the same console may render without receiving keyboard input.
+            let _ = (exe_path, args);
+            Ok(RestartOutcome::Unsupported)
+        }
+        _ => {
+            let _ = (exe_path, args);
+            Ok(RestartOutcome::Restarted)
+        }
     }
-
-    #[cfg(windows)]
-    {
-        // Do not auto-restart on Windows: spawning a new TUI process in the same console can
-        // leave the child rendering but unable to receive keyboard input. Ask the user to restart.
-        let _ = (exe_path, args);
-        return Ok(RestartOutcome::Unsupported);
-    }
-
-    #[allow(unreachable_code)]
-    Ok(RestartOutcome::Restarted)
 }
 
 pub fn github_owner_repo(repository: &str) -> Option<(&str, &str)> {

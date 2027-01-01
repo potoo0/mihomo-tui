@@ -85,27 +85,19 @@ impl Api {
         )?;
         let builder = match endpoint {
             MihomoApiEndpoint::Http(_) => builder,
-            MihomoApiEndpoint::UnixSocket(path) => {
-                #[cfg(unix)]
-                {
-                    builder.unix_socket(path.as_path())
-                }
-                #[cfg(not(unix))]
-                anyhow::bail!(
+            MihomoApiEndpoint::UnixSocket(path) => cfg_select! {
+                unix => builder.unix_socket(path.as_path()),
+                _ => anyhow::bail!(
                     "Unix socket mihomo API `{}` is not supported on this platform",
                     path.display()
-                )
-            }
-            MihomoApiEndpoint::WindowsNamedPipe(pipe) => {
-                #[cfg(windows)]
-                {
-                    builder.windows_named_pipe(pipe.as_str())
-                }
-                #[cfg(not(windows))]
-                anyhow::bail!(
+                ),
+            },
+            MihomoApiEndpoint::WindowsNamedPipe(pipe) => cfg_select! {
+                windows => builder.windows_named_pipe(pipe.as_str()),
+                _ => anyhow::bail!(
                     "Windows named pipe mihomo API `{pipe}` is not supported on this platform"
-                )
-            }
+                ),
+            },
         };
         let client = builder.build().context("Fail to build client")?;
         Ok(client)

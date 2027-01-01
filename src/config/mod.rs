@@ -124,24 +124,23 @@ fn read_from_file(path: &Path) -> anyhow::Result<Config> {
     Ok(cfg)
 }
 
-#[cfg(not(test))]
 pub fn get_config_path() -> PathBuf {
-    get_project_dir().config_dir().join("config.yaml")
-}
-
-#[cfg(test)]
-pub fn get_config_path() -> PathBuf {
-    use std::cell::RefCell;
-    thread_local! {
-        static TEST_CONFIG_PATH: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
-    }
-    TEST_CONFIG_PATH.with(|cell| {
-        let mut opt = cell.borrow_mut();
-        if opt.is_none() {
-            *opt = Some(temp_config_path());
+    cfg_select! {
+        test => {
+            use std::cell::RefCell;
+            thread_local! {
+                static TEST_CONFIG_PATH: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+            }
+            TEST_CONFIG_PATH.with(|cell| {
+                let mut opt = cell.borrow_mut();
+                if opt.is_none() {
+                    *opt = Some(temp_config_path());
+                }
+                opt.as_ref().unwrap().clone()
+            })
         }
-        opt.as_ref().unwrap().clone()
-    })
+        _ => get_project_dir().config_dir().join("config.yaml"),
+    }
 }
 
 #[cfg(test)]

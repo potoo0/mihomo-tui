@@ -5,24 +5,21 @@ use super::ConnectionsUiConfig;
 use crate::components::TABS;
 use crate::i18n::Language;
 
-#[cfg(core_manage)]
 pub fn endpoint(_: &mut SchemaGenerator) -> Schema {
-    json_schema!({
-        "description": "Mihomo controller URL, unix: socket path, or Windows named pipe.",
-        "type": "string",
-        "pattern": r"^(https?://[^/\s]+|unix:.+|\\\\\.\\pipe\\.+)",
-        "examples": ["http://127.0.0.1:9093", "unix:/run/mihomo.sock", r"\\.\pipe\mihomo"]
-    })
-}
-
-#[cfg(not(core_manage))]
-pub fn endpoint(_: &mut SchemaGenerator) -> Schema {
-    json_schema!({
-        "description": "Mihomo controller URL or unix: socket path.",
-        "type": "string",
-        "pattern": r"^(https?://[^/\s]+|unix:.+)",
-        "examples": ["http://127.0.0.1:9093", "unix:/run/mihomo.sock"]
-    })
+    cfg_select! {
+        core_manage => json_schema!({
+            "description": "Mihomo controller URL, unix: socket path, or Windows named pipe.",
+            "type": "string",
+            "pattern": r"^(https?://[^/\s]+|unix:.+|\\\\\.\\pipe\\.+)",
+            "examples": ["http://127.0.0.1:9093", "unix:/run/mihomo.sock", r"\\.\pipe\mihomo"]
+        }),
+        _ => json_schema!({
+            "description": "Mihomo controller URL or unix: socket path.",
+            "type": "string",
+            "pattern": r"^(https?://[^/\s]+|unix:.+)",
+            "examples": ["http://127.0.0.1:9093", "unix:/run/mihomo.sock"]
+        }),
+    }
 }
 
 #[cfg(core_manage)]
