@@ -1,0 +1,14 @@
+# Direct mode. __CORE__, __API__, __DATA__ and __CONFIG__ are filled by the case.
+mihomo-api: __API__
+mihomo-secret: "e2e-secret"
+runtime-config: false
+log-file: __WORK__/tui.log
+log-level: debug
+ui:
+  startup-tab: Manage
+manage:
+  mode: direct
+  core-path: __CORE__
+  data-dir: __DATA__
+  config-path: __CONFIG__
+  log-max-archives: 8

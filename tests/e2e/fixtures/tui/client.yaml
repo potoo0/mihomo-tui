@@ -1,0 +1,5 @@
+# A plain client of a Core that is not running; no manage section.
+mihomo-api: http://127.0.0.1:19096
+mihomo-secret: "e2e-secret"
+runtime-config: false
+log-file: __WORK__/tui.log

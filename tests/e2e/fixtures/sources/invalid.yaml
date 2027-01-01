@@ -1,0 +1,4 @@
+# Passes YAML parsing but Mihomo rejects it: Validate must fail before anything is written.
+mode: not-a-mode
+rules:
+  - MATCH,DIRECT

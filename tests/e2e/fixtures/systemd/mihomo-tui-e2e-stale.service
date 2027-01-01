@@ -1,0 +1,14 @@
+# A unit installed before SAFE_PATHS support: no Environment= line, so a reload of a
+# configuration outside the data directory is rejected.
+[Unit]
+Description=Mihomo Daemon, Another Clash Kernel. (managed by mihomo-tui)
+After=network.target nss-lookup.target network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/mihomo -d /var/lib/mihomo -f /etc/mihomo/config.yaml
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

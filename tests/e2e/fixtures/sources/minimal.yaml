@@ -1,0 +1,4 @@
+mode: rule
+log-level: info
+rules:
+  - MATCH,DIRECT

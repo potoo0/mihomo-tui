@@ -1,0 +1,15 @@
+# Service mode: a systemd unit named by the case; the Core is the root-owned copy.
+mihomo-api: http://127.0.0.1:19096
+mihomo-secret: "e2e-secret"
+runtime-config: false
+log-file: __WORK__/tui.log
+log-level: debug
+ui:
+  startup-tab: Manage
+manage:
+  mode: service
+  core-path: /usr/local/bin/mihomo
+  data-dir: __DATA__
+  config-path: __CONFIG__
+  starts-at-boot: false
+  unit: mihomo-tui-e2e.service

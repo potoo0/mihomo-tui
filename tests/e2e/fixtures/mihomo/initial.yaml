@@ -1,0 +1,7 @@
+# The configuration a Service case starts from; the Profile Apply replaces it.
+external-controller: 127.0.0.1:19096
+secret: e2e-secret
+mode: rule
+log-level: warning
+rules:
+  - MATCH,DIRECT

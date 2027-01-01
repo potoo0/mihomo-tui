@@ -1,0 +1,4 @@
+name: Minimal
+source:
+  type: file
+  path: __WORK__/sources/minimal.yaml

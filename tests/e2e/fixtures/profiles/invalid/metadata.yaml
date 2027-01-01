@@ -1,0 +1,4 @@
+name: Invalid
+source:
+  type: file
+  path: __WORK__/sources/invalid.yaml
