@@ -15,6 +15,10 @@ use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::{mpsc, oneshot};
 
 use self::candidate::Candidate;
+pub use self::candidate::current_digest;
+#[cfg(test)]
+pub(super) use self::tests::preview_yaml;
+use super::super::applied::{AppliedProfile, ApplyDecision};
 use super::super::trust::confirm_mihomo_trust;
 use super::poll;
 use crate::app::action::{Action, ManageAction};
@@ -36,8 +40,9 @@ pub struct ProfileViewComponent {
     applier: Option<Arc<dyn ProfileApplier>>,
     api: MihomoApiConfig,
 
-    // Candidate generation.
+    // Candidate generation and the record of the written Apply.
     profile_storage: ProfileStorage,
+    applied_profile: AppliedProfile,
 
     view: Option<View>,
 }
@@ -66,6 +71,7 @@ enum Notice {
     Changed,
     Applied(ApplyStep),
     ApplyFailed(ApplyStep),
+    Unchanged,
 }
 
 impl View {
@@ -87,6 +93,7 @@ impl ProfileViewComponent {
             applier: CoreManager::new(&ctx.config).map(CoreManager::into_applier),
             api: ctx.config.mihomo.clone(),
             profile_storage: ProfileStorage::for_current_user(),
+            applied_profile: AppliedProfile::new(&ctx.config),
             view: None,
         }
     }
@@ -151,11 +158,20 @@ impl ProfileViewComponent {
             return None;
         }
 
-        let applier = self.applier.clone()?;
-        view.stage = Stage::Applying {
-            events: spawn_apply(applier, candidate.yaml, self.actions.clone()),
-            step: ApplyStep::Validate,
-        };
+        match self.applied_profile.check_apply(&view.id, &view.name, &candidate.digest) {
+            ApplyDecision::Apply => {
+                let applier = self.applier.clone()?;
+                view.stage = Stage::Applying {
+                    events: spawn_apply(applier, candidate.yaml, self.actions.clone()),
+                    step: ApplyStep::Validate,
+                };
+            }
+            ApplyDecision::Unchanged => view.notice = Some(Notice::Unchanged),
+            ApplyDecision::Reassigned => {
+                view.notice = Some(Notice::Unchanged);
+                let _ = self.actions.send(ManageAction::ProfileApplied.into());
+            }
+        }
         None
     }
 
@@ -205,14 +221,28 @@ impl ProfileViewComponent {
                 if step == ApplyStep::Reload {
                     let _ = self.actions.send(Action::CoreStateChanged);
                 }
+                // Without a running Core there is nothing left to reload.
+                self.record_applied(true);
                 None
             }
             Err(error) => {
                 tracing::warn!(profile_id = %view.id, ?step, error = %format_args!("{error:#}"),
                     "Profile apply failed");
                 view.notice = Some(Notice::ApplyFailed(step));
+                if step == ApplyStep::Reload {
+                    // The file was written before the reload failed.
+                    self.record_applied(false);
+                }
                 Some(Action::Error(("actions.apply_profile", format!("{error:#}")).into()))
             }
+        }
+    }
+
+    fn record_applied(&self, reloaded: bool) {
+        let Some(view) = &self.view else { return };
+        let Some(candidate) = &view.candidate else { return };
+        if self.applied_profile.record(&view.id, &view.name, candidate.digest.clone(), reloaded) {
+            let _ = self.actions.send(ManageAction::ProfileApplied.into());
         }
     }
 

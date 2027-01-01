@@ -7,7 +7,9 @@ use super::ServiceComponent;
 use crate::components::manage::notice_line;
 use crate::config::ManageConfig;
 use crate::mihomo::{CoreStatus, MihomoPaths};
+use crate::store::manage::applied::AppliedState;
 use crate::ui::layout::abbreviate_home;
+use crate::utils::time::format_timestamp_from_now;
 
 impl ServiceComponent {
     pub(super) fn details(&self) -> Vec<Line<'_>> {
@@ -19,6 +21,7 @@ impl ServiceComponent {
         let mut lines = vec![
             detail_line(t!("service.mode"), mode),
             detail_line(t!("service.status"), self.status_line()),
+            detail_line(t!("service.profile.label"), self.applied_line()),
             Line::default(),
         ];
         let notices = self.notices();
@@ -94,6 +97,43 @@ impl ServiceComponent {
             Some(Err(error)) => vec![Span::raw(format!("{error:#}")).yellow()],
         };
         Line::from(status)
+    }
+
+    /// The `Profile` row: which Profile wrote the configuration file, and what became of it.
+    pub(super) fn applied_line(&self) -> Line<'static> {
+        match &self.applied {
+            // `detail_line` keeps only the spans, so the color belongs on them.
+            AppliedState::None => Line::from(vec![t!("service.profile.none").dark_gray()]),
+            AppliedState::Applied { record, candidate_changed } => {
+                let mut line = Line::from(vec![record.name.clone().green()]);
+                if !record.reloaded {
+                    line.push_span(format!(" · {}", t!("service.profile.not_reloaded")).yellow());
+                }
+                if *candidate_changed {
+                    line.push_span(
+                        format!(" · {}", t!("service.profile.candidate_changed")).yellow(),
+                    );
+                }
+                let applied = t!(
+                    "service.profile.applied_at",
+                    time = format_timestamp_from_now(record.applied_at)
+                );
+                line.push_span(format!(" · {applied}").dark_gray());
+                line
+            }
+            AppliedState::FileChanged(record) => Line::from(vec![
+                t!("service.profile.file_changed", name = record.name.as_str()).yellow(),
+            ]),
+            AppliedState::FileMissing(record) => Line::from(vec![
+                t!("service.profile.file_missing", name = record.name.as_str()).yellow(),
+            ]),
+            AppliedState::FileUnreadable(record) => Line::from(vec![
+                t!("service.profile.file_unreadable", name = record.name.as_str()).yellow(),
+            ]),
+            AppliedState::ProfileRemoved(record) => Line::from(vec![
+                t!("service.profile.removed", name = record.name.as_str()).yellow(),
+            ]),
+        }
     }
 
     pub(super) fn notices(&self) -> Vec<Line<'_>> {

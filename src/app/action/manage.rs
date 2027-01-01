@@ -58,6 +58,8 @@ pub enum ManageAction {
     ProfileOverridesRequest(Arc<ProfileEntry>),
     ProfileViewRequest(Arc<ProfileEntry>),
     ProfileSaved(String),
+    /// A Profile Apply wrote the configuration file; views showing it recompute their state.
+    ProfileApplied,
     OverrideFormRequest(Option<String>),
     OverrideSaved(String),
 }

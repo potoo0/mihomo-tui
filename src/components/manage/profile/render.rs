@@ -1,14 +1,64 @@
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Style, Stylize};
+use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, Paragraph, Wrap};
 use rust_i18n::t;
 
 use super::{ProfileComponent, field_label, profile_lines, unavailable_override};
+use crate::store::manage::applied::AppliedState;
 use crate::store::manage::profile::ProfileEntry;
 use crate::ui::layout::ellipsize;
+use crate::ui::symbols::dot;
+
+#[derive(Clone, Copy)]
+enum AppliedIndicator {
+    Applied,
+    CandidateChanged,
+    FileChanged,
+}
+
+impl AppliedIndicator {
+    fn color(self) -> Color {
+        match self {
+            Self::Applied => Color::Green,
+            Self::CandidateChanged | Self::FileChanged => Color::Yellow,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Applied => "profile.applied.current",
+            Self::CandidateChanged => "profile.applied.candidate_changed",
+            Self::FileChanged => "profile.applied.file_changed",
+        }
+    }
+}
+
 impl ProfileComponent {
+    fn applied_indicator(&self, id: &str) -> Option<AppliedIndicator> {
+        match &self.applied {
+            AppliedState::Applied { record, candidate_changed } if record.profile == id => {
+                Some(if *candidate_changed {
+                    AppliedIndicator::CandidateChanged
+                } else {
+                    AppliedIndicator::Applied
+                })
+            }
+            AppliedState::FileChanged(record) if record.profile == id => {
+                Some(AppliedIndicator::FileChanged)
+            }
+            _ => None,
+        }
+    }
+
+    fn applied_status(&self, profile: &ProfileEntry) -> Option<Line<'static>> {
+        let indicator = self.applied_indicator(&profile.id)?;
+        let status = Span::styled(t!(indicator.label()), indicator.color());
+        let [label, separator] = field_label("ui.configuration");
+        Some(Line::from(vec![label, separator, status]))
+    }
+
     pub(super) fn refresh_override_summary(&mut self) {
         let summary = &mut self.selected_override_summary.spans;
         summary.clear();
@@ -73,7 +123,13 @@ impl ProfileComponent {
             .iter()
             .skip(position)
             .take(self.navigator.scroller.end_pos() - position)
-            .map(|profile| Line::raw(ellipsize(&profile.metadata.name, name_width)));
+            .map(|profile| match self.applied_indicator(&profile.id) {
+                Some(indicator) => Line::from(vec![
+                    Span::styled(const_format::concatcp!(dot::BLACK, " "), indicator.color()),
+                    Span::raw(ellipsize(&profile.metadata.name, name_width.saturating_sub(2))),
+                ]),
+                None => Line::raw(ellipsize(&profile.metadata.name, name_width)),
+            });
         let list = List::new(names)
             .highlight_symbol(highlight)
             .highlight_style(Style::default().cyan().bold());
@@ -84,8 +140,9 @@ impl ProfileComponent {
 
     pub(super) fn draw_details(&self, frame: &mut Frame, area: Rect) {
         let Some(profile) = self.selected_profile() else { return };
-        let [header, overrides, snapshot, details] = Layout::vertical([
+        let [header, overrides, snapshot, configuration, details] = Layout::vertical([
             Constraint::Length(3),
+            Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Min(0),
@@ -97,6 +154,9 @@ impl ProfileComponent {
 
         let (status, error) = self.snapshot_status(profile);
         frame.render_widget(status, snapshot);
+        if let Some(status) = self.applied_status(profile) {
+            frame.render_widget(status, configuration);
+        }
         if let Some(error) = error {
             frame.render_widget(
                 Paragraph::new(error).light_red().wrap(Wrap { trim: true }),

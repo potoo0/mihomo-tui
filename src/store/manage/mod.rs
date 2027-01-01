@@ -1,3 +1,4 @@
+pub mod applied;
 pub mod compose;
 pub mod editable_fields;
 pub mod overrides;

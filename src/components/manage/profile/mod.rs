@@ -27,11 +27,13 @@ use tokio::sync::oneshot;
 pub use self::form::ProfileFormComponent;
 use self::operations::Operation;
 pub use self::overrides::ProfileOverridesComponent;
-pub use self::view::ProfileViewComponent;
+pub use self::view::{ProfileViewComponent, current_digest};
+use super::applied::AppliedProfile;
 use super::delete::DeleteFlow;
 use super::{ManageSubTab, Selection, WARNING_PREFIX, draw_scan_warning, field_label, path_line};
 use crate::app::action::{Action, ManageAction};
 use crate::components::{ComponentContext, SubTabComponent};
+use crate::store::manage::applied::AppliedState;
 use crate::store::manage::profile::{
     ProfileEntry, ProfileMetadata, ProfileSource, ProfileSourceKind, ProfileStorage,
 };
@@ -45,6 +47,10 @@ pub(super) struct ProfileComponent {
     actions: UnboundedSender<Action>,
     can_apply: bool,
     profile_storage: ProfileStorage,
+
+    // The Profile an Apply wrote last, classified against the configuration file.
+    applied_profile: AppliedProfile,
+    applied: AppliedState,
 
     // The list, its selection, and the overrides bound to the selected Profile.
     profiles: Vec<ProfileEntry>,
@@ -77,6 +83,9 @@ impl ProfileComponent {
             can_apply: ctx.config.manage.is_some(),
             profile_storage: ProfileStorage::for_current_user(),
 
+            applied_profile: AppliedProfile::new(&ctx.config),
+            applied: AppliedState::None,
+
             profiles: Vec::new(),
             navigator: ScrollableNavigator { focused: Some(0), ..Default::default() },
             state: ListState::default(),
@@ -103,6 +112,7 @@ impl ProfileComponent {
             self.profiles.iter().map(|entry| entry.id.as_str()),
         );
         self.refresh_override_summary();
+        self.refresh_applied();
     }
 
     fn load_override_names(&mut self) {
@@ -127,6 +137,10 @@ impl ProfileComponent {
                 self.scan_warning = Some(ManageSubTab::Profile.scan_failed(&error));
             }
         }
+    }
+
+    fn refresh_applied(&mut self) {
+        self.applied = self.applied_profile.refresh();
     }
 
     fn selected_profile(&self) -> Option<&ProfileEntry> {
@@ -223,6 +237,7 @@ impl SubTabComponent for ProfileComponent {
                 self.poll_update()
             }
             Action::LanguageChanged(_) => self.refresh_override_summary(),
+            Action::Manage(ManageAction::ProfileApplied) => self.refresh_applied(),
             Action::Manage(ManageAction::ProfileSaved(id)) => {
                 self.clear_last_update(&id);
                 self.scan(Selection::ById(&id));

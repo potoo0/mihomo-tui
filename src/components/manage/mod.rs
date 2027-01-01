@@ -1,3 +1,4 @@
+mod applied;
 mod delete;
 mod overrides;
 mod popup;

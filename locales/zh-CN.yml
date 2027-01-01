@@ -216,6 +216,15 @@ service.unit_data: 服务数据目录
 service.unit_config: 服务配置文件
 service.paths_unknown: 无法从服务单元确定 Mihomo 的路径。
 service.config_not_allowed: 配置文件在数据目录之外，且 SAFE_PATHS 未覆盖该路径。请执行 `%{command}` 更新服务单元。
+service.profile.label: 配置方案
+service.profile.none: 暂无应用记录
+service.profile.applied_at: "%{time} 前应用"
+service.profile.not_reloaded: 待重载
+service.profile.candidate_changed: 方案已变更或不可用
+service.profile.file_changed: "%{name} · 配置文件已变更"
+service.profile.file_missing: "%{name} · 配置文件不存在"
+service.profile.file_unreadable: "%{name} · 无法读取配置文件"
+service.profile.removed: "%{name} · 方案已删除"
 
 profile.field.source: 来源
 profile.field.source_type: 来源类型
@@ -225,9 +234,13 @@ profile.source.local_file: 本地文件
 profile.delete_scope: 源文件和共享覆写会保留。
 profile.busy: 配置方案正在更新
 profile.wait_for_update: 请等待更新完成后再编辑或删除此方案。
+profile.applied.current: 已应用
+profile.applied.candidate_changed: 已应用 · 方案已变更或不可用
+profile.applied.file_changed: 应用后文件已变更
 profile.view.candidate_changed: 预览已更新 · 请再次按回车应用
 profile.view.unprotected_api: Mihomo API 监听所有网络接口，且未设置密钥。
 profile.view.applied: 已应用配置方案
+profile.view.unchanged: 配置无变化 · 已应用
 profile.view.step.validate: 校验
 profile.view.step.write: 写入
 profile.view.step.reload: 重载

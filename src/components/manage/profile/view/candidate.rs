@@ -55,11 +55,43 @@ fn compose(storage: &ProfileStorage, id: &str, api: &MihomoApiConfig) -> Result<
     Ok((yaml, endpoint::has_unprotected_wildcard(&config)))
 }
 
+/// The digest of what an Apply of Profile `id` writes now, or `None` when it cannot be composed.
+pub fn current_digest(storage: &ProfileStorage, id: &str, api: &MihomoApiConfig) -> Option<String> {
+    let (yaml, _) = compose(storage, id, api).ok()?;
+    Some(sha256::hex(yaml.as_bytes()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::store::manage::profile::{ProfileMetadata, ProfileSource, SourceSnapshot};
 
+    #[test]
+    fn current_digest_matches_the_preview_with_the_injected_endpoint() -> Result<()> {
+        let data = tempfile::tempdir()?;
+        let storage = ProfileStorage::new(data.path().to_path_buf());
+        let id = storage.create(
+            &ProfileMetadata {
+                name: "Example".into(),
+                source: ProfileSource::File { path: data.path().join("input.yaml") },
+                overrides: Vec::new(),
+            },
+            &SourceSnapshot::try_from(b"mixed-port: 7890\n".to_vec())?,
+        )?;
+        let api = MihomoApiConfig { endpoint: "http://127.0.0.1:9090".parse()?, secret: None };
+        let (yaml, _) = compose(&storage, &id, &api)?;
+        let config: yaml_serde::Value = yaml_serde::from_str(&yaml)?;
+        assert_eq!(config["mixed-port"].as_u64(), Some(7890));
+        assert_eq!(config["external-controller"].as_str(), Some("127.0.0.1:9090"));
+        let preview = Candidate::load(&storage, &id, &api)?;
+        assert!(!preview.unprotected_api);
+        assert_eq!(&*preview.yaml, yaml);
+        assert_eq!(
+            current_digest(&storage, &id, &api),
+            Some(sha256::hex_file(preview.file.path())?)
+        );
+        Ok(())
+    }
     #[test]
     fn compose_uses_saved_bindings_in_order() -> Result<()> {
         let data = tempfile::tempdir()?;

@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use crossterm::event::KeyCode;
@@ -5,9 +6,13 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 
 use super::*;
+use crate::config::ManageConfig;
+use crate::mihomo::{DirectConfig, MihomoPaths};
+use crate::store::manage::applied::{AppliedRecord, AppliedStorage};
 use crate::store::manage::overrides::OverrideMetadata;
 use crate::store::manage::profile::SourceSnapshot;
 use crate::ui::layout::ellipsize;
+use crate::utils::sha256;
 
 fn render(component: &mut ProfileComponent) -> Result<()> {
     let mut terminal = Terminal::new(TestBackend::new(80, 12))?;
@@ -216,6 +221,147 @@ fn list_names_fit_the_available_columns() {
     assert_eq!(ellipsize("a👩‍💻bc", 3), "a…");
     assert_eq!(ellipsize("long", 1), "…");
     assert_eq!(ellipsize("long", 0), "");
+}
+
+#[test]
+fn applied_profiles_are_marked_in_the_list_and_the_details() -> Result<()> {
+    let mut component = profiles_component(2)?;
+    let record = AppliedRecord {
+        profile: component.profiles[0].id.clone(),
+        name: "Profile 0".into(),
+        sha256: String::new(),
+        config_path: Default::default(),
+        reloaded: true,
+        applied_at: 0,
+    };
+    // Wide enough for the longest `Configuration` row to stay unclipped.
+    let mut terminal = Terminal::new(TestBackend::new(120, 12))?;
+    fn render(
+        component: &mut ProfileComponent,
+        terminal: &mut Terminal<TestBackend>,
+    ) -> (String, Vec<Color>) {
+        terminal.draw(|frame| component.draw(frame, frame.area()).unwrap()).unwrap();
+        let buffer = terminal.backend().buffer();
+        let text = buffer.content.iter().map(|cell| cell.symbol()).collect();
+        let markers =
+            buffer.content.iter().filter(|cell| cell.symbol() == "●").map(|cell| cell.fg).collect();
+        (text, markers)
+    }
+    let configuration = |status: &str| format!("{}: {}", t!("ui.configuration"), t!(status));
+
+    // The details row describes the selected Profile.
+    for (applied, status) in [
+        (
+            AppliedState::Applied { record: record.clone(), candidate_changed: false },
+            "profile.applied.current",
+        ),
+        (
+            AppliedState::Applied { record: record.clone(), candidate_changed: true },
+            "profile.applied.candidate_changed",
+        ),
+        (AppliedState::FileChanged(record.clone()), "profile.applied.file_changed"),
+    ] {
+        component.applied = applied;
+        let text = render(&mut component, &mut terminal).0;
+        assert!(text.contains("● Profile 0"));
+        assert!(text.contains(&configuration(status)), "{text}");
+    }
+
+    // The highlighted row takes the selection color, so check the marker on another row.
+    component.handle_key_event(KeyCode::Down.into())?;
+    for (applied, color) in [
+        (AppliedState::Applied { record: record.clone(), candidate_changed: false }, Color::Green),
+        (AppliedState::Applied { record: record.clone(), candidate_changed: true }, Color::Yellow),
+        (AppliedState::FileChanged(record), Color::Yellow),
+    ] {
+        component.applied = applied;
+        assert_eq!(render(&mut component, &mut terminal).1, vec![color]);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_marker_follows_the_record_and_the_candidate() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    let storage = ProfileStorage::new(data.path().to_path_buf());
+    let input = data.path().join("input.yaml");
+    let snapshot = SourceSnapshot::try_from(b"mixed-port: 7890\n".to_vec())?;
+    let metadata = ProfileMetadata {
+        name: "Example".into(),
+        source: ProfileSource::File { path: input.clone() },
+        overrides: Vec::new(),
+    };
+    let id = storage.create(&metadata, &snapshot)?;
+    storage.create(&ProfileMetadata { name: "Other".into(), ..metadata }, &snapshot)?;
+    let config = data.path().join("config.yaml");
+    std::fs::write(&config, "mixed-port: 7891\n")?;
+    let applied = AppliedStorage::new(data.path().to_path_buf());
+    let mut record = AppliedRecord {
+        profile: id.clone(),
+        name: "Example".into(),
+        sha256: sha256::hex_file(&config)?,
+        config_path: config.clone(),
+        reloaded: true,
+        applied_at: 0,
+    };
+    applied.save(&record)?;
+
+    let mut ctx = ComponentContext::test_ctx();
+    Arc::make_mut(&mut ctx.config).manage = Some(ManageConfig::Direct(DirectConfig {
+        paths: MihomoPaths {
+            core_path: data.path().join("mihomo"),
+            data_dir: data.path().to_path_buf(),
+            config_path: config.clone(),
+        },
+        log_max_archives: 0,
+    }));
+    let mut component = ProfileComponent::with_storage(&ctx, storage.clone());
+    component.applied_profile = AppliedProfile::with_root(data.path(), &ctx.config);
+    component.start()?;
+    assert_eq!(
+        component.applied,
+        AppliedState::Applied { record: record.clone(), candidate_changed: true },
+        "the file differs from what the Profile produces now"
+    );
+
+    let request = component.handle_key_event(KeyCode::Char('v').into())?.context("open preview")?;
+    std::fs::write(&config, view::preview_yaml(&ctx, storage, request).await?)?;
+    record.sha256 = sha256::hex_file(&config)?;
+    applied.save(&record)?;
+    component.update(ManageAction::ProfileApplied.into())?;
+    assert_eq!(
+        component.applied,
+        AppliedState::Applied { record: record.clone(), candidate_changed: false }
+    );
+
+    // Completion belongs to the updated Profile even after the selection moves.
+    render(&mut component)?;
+    for (port, candidate_changed) in [(7893, true), (7890, false)] {
+        std::fs::write(&input, format!("mixed-port: {port}\n"))?;
+        component.handle_key_event(KeyCode::Char('g').into())?;
+        assert_eq!(component.selected_profile().unwrap().id, id);
+        component.handle_key_event(KeyCode::Char('u').into())?;
+        assert!(component.pending_update.is_some());
+        component.handle_key_event(KeyCode::Down.into())?;
+        assert_ne!(component.selected_profile().unwrap().id, id);
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while component.pending_update.is_some() {
+                component.update(Action::Tick)?;
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            Ok::<_, anyhow::Error>(())
+        })
+        .await??;
+        assert_eq!(
+            component.applied,
+            AppliedState::Applied { record: record.clone(), candidate_changed }
+        );
+    }
+
+    std::fs::write(&config, "mixed-port: 7892\n")?;
+    component.update(ManageAction::ProfileApplied.into())?;
+    assert_eq!(component.applied, AppliedState::FileChanged(record));
+    Ok(())
 }
 
 #[test]

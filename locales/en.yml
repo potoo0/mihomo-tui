@@ -216,6 +216,15 @@ service.unit_data: Unit data dir
 service.unit_config: Unit config
 service.paths_unknown: Could not determine the Mihomo paths from the service unit.
 service.config_not_allowed: The configuration is outside the data directory and SAFE_PATHS does not cover it. Run `%{command}` to update the unit.
+service.profile.label: Profile
+service.profile.none: No profile recorded
+service.profile.applied_at: applied %{time} ago
+service.profile.not_reloaded: reload pending
+service.profile.candidate_changed: profile changed or unavailable
+service.profile.file_changed: "%{name} · configuration file changed"
+service.profile.file_missing: "%{name} · configuration file missing"
+service.profile.file_unreadable: "%{name} · cannot read configuration file"
+service.profile.removed: "%{name} · profile deleted"
 
 profile.field.source: Source
 profile.field.source_type: Source type
@@ -225,9 +234,13 @@ profile.source.local_file: Local file
 profile.delete_scope: The source file and shared overrides are kept.
 profile.busy: Profile is updating
 profile.wait_for_update: Wait for the source update to finish before editing or deleting this profile.
+profile.applied.current: Applied
+profile.applied.candidate_changed: Applied · profile changed or unavailable
+profile.applied.file_changed: File changed after profile was applied
 profile.view.candidate_changed: Preview updated · Press Enter again to apply
 profile.view.unprotected_api: Mihomo API listens on all interfaces without a secret.
 profile.view.applied: Profile applied
+profile.view.unchanged: Already applied · No changes
 profile.view.step.validate: Validate
 profile.view.step.write: Write
 profile.view.step.reload: Reload

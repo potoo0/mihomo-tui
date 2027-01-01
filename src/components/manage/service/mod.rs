@@ -16,6 +16,7 @@ use throbber_widgets_tui::ThrobberState;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TryRecvError;
 
+use super::applied::AppliedProfile;
 use super::direct_storage_files;
 use super::trust::confirm_mihomo_trust;
 use crate::app::action::{Action, CoreOperation, ManageAction, OperationResult};
@@ -25,6 +26,7 @@ use crate::mihomo::{
     BackendError, CoreAction, CoreManager, CoreStatus, DirectPaths, ServiceStatus,
 };
 use crate::shortcut;
+use crate::store::manage::applied::AppliedState;
 use crate::ui::shortcut::Shortcut;
 use crate::ui::status::{Status, StatusWidget};
 
@@ -41,6 +43,10 @@ pub struct ServiceComponent {
     direct_files: Option<[(&'static str, String); 2]>,
     manager: Option<Arc<CoreManager>>,
     actions: mpsc::UnboundedSender<Action>,
+
+    // The Profile an Apply wrote last, classified against the configuration file.
+    applied_profile: AppliedProfile,
+    applied: AppliedState,
 
     // Core status and the operation in flight.
     status: Option<Result<CoreStatus, BackendError>>,
@@ -74,6 +80,9 @@ impl ServiceComponent {
             direct_files,
             manager,
             actions: ctx.actions.clone(),
+
+            applied_profile: AppliedProfile::new(&ctx.config),
+            applied: AppliedState::None,
 
             status: None,
             service_status: None,
@@ -110,7 +119,7 @@ impl ServiceComponent {
 
         match action {
             CoreAction::Status => self.finish_status(result),
-            _ => self.finish_control(result),
+            _ => self.finish_control(action, result),
         }
     }
 
@@ -129,7 +138,7 @@ impl ServiceComponent {
         }
     }
 
-    fn finish_control(&mut self, result: OperationResult) {
+    fn finish_control(&mut self, action: CoreAction, result: OperationResult) {
         // Refresh the unit details on the next tick after a systemd operation.
         self.last_refresh_at = match &self.manage {
             Some(ManageConfig::Service(_)) => None,
@@ -137,11 +146,26 @@ impl ServiceComponent {
         };
         match result {
             Ok(Some(snapshot)) => {
+                if let CoreStatus::Running(pid) = snapshot.core {
+                    let reloaded = match action {
+                        CoreAction::Restart => true,
+                        // Start skips launching an already running Core, so success alone
+                        // doesn't mean the Core read the new configuration.
+                        CoreAction::Start => {
+                            !matches!(self.status, Some(Ok(CoreStatus::Running(old))) if old == pid)
+                        }
+                        _ => false,
+                    };
+                    if reloaded {
+                        self.applied_profile.mark_reloaded();
+                    }
+                }
                 self.status = Some(Ok(snapshot.core));
             }
             Ok(None) => {}
             Err(error) => self.operation_error = Some(format!("{error:#}")),
         }
+        self.refresh_applied();
     }
 
     fn should_poll_status(&self) -> bool {
@@ -150,6 +174,10 @@ impl ServiceComponent {
             _ => POLL_INTERVAL,
         };
         self.last_refresh_at.is_none_or(|time| time.elapsed() >= interval)
+    }
+
+    fn refresh_applied(&mut self) {
+        self.applied = self.applied_profile.refresh();
     }
 
     fn run(&mut self, action: CoreAction) -> Option<Action> {
@@ -197,12 +225,14 @@ async fn run_with_trust(
 
 impl SubTabComponent for ServiceComponent {
     fn start(&mut self) -> Result<()> {
+        self.refresh_applied();
         self.refresh();
         Ok(())
     }
 
     fn activate(&mut self) -> Result<Option<Action>> {
         self.visible = true;
+        self.refresh_applied();
         self.refresh();
         Ok(None)
     }

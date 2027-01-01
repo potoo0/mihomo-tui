@@ -346,7 +346,12 @@ fn build_files(ctx: &ComponentContext) -> Vec<(Line<'static>, String)> {
     }
     #[cfg(core_manage)]
     {
-        let data = get_project_dir().data_local_dir().join("{profiles/,overrides/}");
+        let names = if ctx.config.manage.is_some() {
+            "{profiles/,overrides/,applied.json}"
+        } else {
+            "{profiles/,overrides/}"
+        };
+        let data = get_project_dir().data_local_dir().join(names);
         files.push((Line::raw("help.tui_management"), abbreviate_home(&data).into_owned()));
 
         let Some(manage) = &ctx.config.manage else { return files };
@@ -404,6 +409,7 @@ fn management_files_follow_the_configured_mode() -> Result<()> {
     };
     let disabled = files_for(None);
     assert!(disabled.iter().any(|path| path.ends_with("{profiles/,overrides/}")));
+    assert!(!disabled.iter().any(|path| path.contains("applied.json")));
 
     let direct = files_for(Some(ManageConfig::Direct(DirectConfig {
         paths: paths.clone(),
@@ -415,7 +421,7 @@ fn management_files_follow_the_configured_mode() -> Result<()> {
         starts_at_boot: false,
     })));
     for files in [&direct, &service] {
-        assert!(files.iter().any(|path| path.ends_with("{profiles/,overrides/}")));
+        assert!(files.iter().any(|path| path.ends_with("{profiles/,overrides/,applied.json}")));
         for expected in ["/usr/bin/mihomo", "/var/lib/mihomo", "/etc/mihomo/custom.yaml"] {
             assert!(files.iter().any(|path| path == expected));
         }

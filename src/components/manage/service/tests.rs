@@ -1,10 +1,155 @@
 use std::path::Path;
 
+use ratatui::style::Color;
 use rust_i18n::t;
 
 use super::*;
 use crate::config::{Config, default_config};
 use crate::mihomo::{CoreSnapshot, DirectConfig, MihomoPaths, ServiceConfig};
+use crate::store::manage::applied::{AppliedRecord, AppliedStorage};
+use crate::store::manage::profile::{
+    ProfileMetadata, ProfileSource, ProfileStorage, SourceSnapshot,
+};
+use crate::utils::sha256;
+use crate::utils::time::format_timestamp_from_now;
+
+fn applied_record(profile: &str, config_path: &Path) -> AppliedRecord {
+    AppliedRecord {
+        profile: profile.into(),
+        name: "dev-1".into(),
+        sha256: sha256::hex_file(config_path).unwrap_or_default(),
+        config_path: config_path.to_path_buf(),
+        reloaded: true,
+        applied_at: 0,
+    }
+}
+
+#[test]
+fn profile_row_names_the_applied_profile_and_its_state() -> Result<()> {
+    let mut component = service_component()?;
+    let text = |component: &ServiceComponent| component.applied_line().to_string();
+    let mut record = applied_record("profile-id", &PathBuf::new());
+    record.reloaded = false;
+    assert_eq!(text(&component), t!("service.profile.none"));
+
+    let applied_at = t!("service.profile.applied_at", time = format_timestamp_from_now(0));
+    component.applied = AppliedState::Applied { record: record.clone(), candidate_changed: false };
+    assert_eq!(
+        text(&component),
+        format!("dev-1 · {} · {applied_at}", t!("service.profile.not_reloaded"))
+    );
+    assert_eq!(component.applied_line().spans[0].style.fg, Some(Color::Green));
+
+    component.applied = AppliedState::Applied { record: record.clone(), candidate_changed: true };
+    assert_eq!(
+        text(&component),
+        format!(
+            "dev-1 · {} · {} · {applied_at}",
+            t!("service.profile.not_reloaded"),
+            t!("service.profile.candidate_changed")
+        )
+    );
+    record.reloaded = true;
+    component.applied = AppliedState::Applied { record: record.clone(), candidate_changed: false };
+    assert_eq!(text(&component), format!("dev-1 · {applied_at}"));
+
+    for (state, key) in [
+        (AppliedState::FileChanged(record.clone()), "service.profile.file_changed"),
+        (AppliedState::FileMissing(record.clone()), "service.profile.file_missing"),
+        (AppliedState::FileUnreadable(record.clone()), "service.profile.file_unreadable"),
+        (AppliedState::ProfileRemoved(record.clone()), "service.profile.removed"),
+    ] {
+        component.applied = state;
+        assert_eq!(text(&component), t!(key, name = "dev-1").to_string());
+        assert_eq!(component.applied_line().spans[0].style.fg, Some(Color::Yellow));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn profile_row_is_recomputed_when_shown_and_after_a_restart() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    let config = data.path().join("config.yaml");
+    std::fs::write(&config, "mixed-port: 7891\n")?;
+    let applied = AppliedStorage::new(data.path().to_path_buf());
+    let profiles = ProfileStorage::new(data.path().to_path_buf());
+    applied.save(&applied_record("removed-profile", &config))?;
+    let mut component = service_with_storage(data.path(), &config)?;
+    component.start()?;
+    assert_eq!(
+        component.applied_line().to_string(),
+        t!("service.profile.removed", name = "dev-1").to_string()
+    );
+
+    // The Profile exists, but its output differs from the file and the reload was skipped.
+    let snapshot = SourceSnapshot::try_from(b"mixed-port: 7890\n".to_vec())?;
+    let id = profiles.create(
+        &ProfileMetadata {
+            name: "dev-1".into(),
+            source: ProfileSource::Url { url: "https://example.com/config".into() },
+            overrides: Vec::new(),
+        },
+        &snapshot,
+    )?;
+    let mut record = applied_record(&id, &config);
+    record.reloaded = false;
+    applied.save(&record)?;
+    component.activate()?;
+    assert_eq!(
+        component.applied,
+        AppliedState::Applied { record: record.clone(), candidate_changed: true }
+    );
+
+    // Starting an already running Core does not reload the configuration.
+    component.finish_status(Ok(Some(CoreStatus::Running(41).into())));
+    component.finish_control(CoreAction::Start, Ok(Some(CoreStatus::Running(41).into())));
+    assert_eq!(applied.load(), Some(record.clone()));
+
+    component.finish_control(CoreAction::Restart, Ok(Some(CoreStatus::Running(42).into())));
+    record.reloaded = true;
+    assert_eq!(applied.load(), Some(record.clone()));
+    assert_eq!(component.applied, AppliedState::Applied { record, candidate_changed: true });
+    Ok(())
+}
+
+#[test]
+fn restarting_with_another_config_keeps_the_original_reload_pending() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    let original = data.path().join("original.yaml");
+    let other = data.path().join("other.yaml");
+    std::fs::write(&original, "mode: rule")?;
+    std::fs::copy(&original, &other)?;
+    let storage = AppliedStorage::new(data.path().to_path_buf());
+    let mut record = applied_record("profile-id", &original);
+    record.reloaded = false;
+    storage.save(&record)?;
+
+    let mut component = service_with_storage(data.path(), &other)?;
+    component.finish_control(CoreAction::Restart, Ok(Some(CoreStatus::Running(42).into())));
+    assert_eq!(storage.load(), Some(record));
+    Ok(())
+}
+
+#[test]
+fn failed_or_cancelled_start_keeps_the_reload_pending() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    let config = data.path().join("config.yaml");
+    std::fs::write(&config, "mixed-port: 7891\n")?;
+    let storage = AppliedStorage::new(data.path().to_path_buf());
+    let mut record = applied_record("profile-id", &config);
+    record.reloaded = false;
+    storage.save(&record)?;
+
+    for result in [Err(anyhow!("start failed").into()), Ok(None)] {
+        let mut component = service_with_storage(data.path(), &config)?;
+        let failed = result.is_err();
+        component.finish_control(CoreAction::Start, result);
+        assert_eq!(component.operation_error.is_some(), failed);
+        assert_eq!(storage.load(), Some(record.clone()));
+    }
+    Ok(())
+}
+
 #[test]
 fn disabled_management_shows_the_active_tui_config_and_both_modes() {
     let mut ctx = ComponentContext::test_ctx();
@@ -21,8 +166,7 @@ fn disabled_management_shows_the_active_tui_config_and_both_modes() {
 #[test]
 fn details_group_mihomo_paths_and_mode_specific_files() -> Result<()> {
     let mut ctx = service_context(Path::new("/etc/mihomo/config.yaml"))?;
-    let Some(ManageConfig::Service(service)) = &ctx.config.manage else { unreachable!() };
-    let paths = service.paths.clone();
+    let paths = ctx.config.manage.as_ref().unwrap().paths().clone();
     let direct = ManageConfig::Direct(DirectConfig { paths, log_max_archives: 0 });
     for (manage, section) in [
         (ctx.config.manage.clone(), Some("systemd")),
@@ -35,9 +179,10 @@ fn details_group_mihomo_paths_and_mode_specific_files() -> Result<()> {
         if ctx.config.manage.is_some() {
             assert!(lines[0].starts_with(t!("service.mode").as_ref()));
             assert!(lines[1].starts_with(t!("service.status").as_ref()));
-            assert_eq!(lines[3], "Mihomo");
-            assert!(lines[4].starts_with(t!("service.executable").as_ref()));
-            assert_eq!(lines.get(8).map(String::as_str), section);
+            assert!(lines[2].starts_with(t!("service.profile.label").as_ref()));
+            assert_eq!(lines[4], "Mihomo");
+            assert!(lines[5].starts_with(t!("service.executable").as_ref()));
+            assert_eq!(lines.get(9).map(String::as_str), section);
         }
         for key in ["service.runtime_files", "service.persistent_files"] {
             assert_eq!(
@@ -52,6 +197,13 @@ fn details_group_mihomo_paths_and_mode_specific_files() -> Result<()> {
 fn service_component() -> Result<ServiceComponent> {
     let ctx = service_context(Path::new("/etc/mihomo/config.yaml"))?;
     Ok(ServiceComponent::new(&ctx))
+}
+
+fn service_with_storage(root: &Path, config: &Path) -> Result<ServiceComponent> {
+    let ctx = service_context(config)?;
+    let mut component = ServiceComponent::new(&ctx);
+    component.applied_profile = AppliedProfile::with_root(root, &ctx.config);
+    Ok(component)
 }
 
 fn service_context(config_path: &Path) -> Result<ComponentContext> {
@@ -131,12 +283,13 @@ fn warning_fits_the_minimum_terminal_and_clears_on_refresh() -> Result<()> {
     unit.config_path_allowed = false;
     poll(&mut component, CoreStatus::Stopped, unit);
     let lines = component.details();
-    assert_eq!(lines[2].width(), 0);
-    let warning = lines[3].to_string();
+    assert!(lines[2].to_string().starts_with(t!("service.profile.label").as_ref()));
+    assert_eq!(lines[3].width(), 0);
+    let warning = lines[4].to_string();
     assert!(warning.contains("SAFE_PATHS"));
     assert!(warning.contains("`mihomo-tui core install`"));
-    assert_eq!(lines[4].width(), 0);
-    assert_eq!(lines[5].to_string(), "Mihomo");
+    assert_eq!(lines[5].width(), 0);
+    assert_eq!(lines[6].to_string(), "Mihomo");
     // The header and the Manage tab border leave 78 × 15 cells at 80 × 18.
     let mut terminal = Terminal::new(TestBackend::new(78, 15))?;
     terminal.draw(|frame| component.draw(frame, frame.area()).unwrap())?;

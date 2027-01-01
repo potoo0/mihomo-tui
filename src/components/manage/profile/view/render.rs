@@ -123,6 +123,7 @@ impl ProfileViewComponent {
         let message = match &view.notice {
             Some(Notice::Changed) => Some(rust_i18n::t!("profile.view.candidate_changed")),
             Some(Notice::Applied(_)) => Some(rust_i18n::t!("profile.view.applied")),
+            Some(Notice::Unchanged) => Some(rust_i18n::t!("profile.view.unchanged")),
             Some(Notice::ApplyFailed(_)) | None => None,
         };
         if let Some(message) = message {

@@ -14,6 +14,7 @@ use crate::app::action::{Action, ManageAction};
 use crate::app::message::MsgBoxSize;
 use crate::components::manage::delete::{DeleteEvent, spawn_deletion};
 use crate::shortcut;
+use crate::store::manage::applied::AppliedState;
 use crate::ui::shortcut::Shortcut;
 use crate::ui::symbols::key;
 
@@ -114,6 +115,10 @@ impl ProfileComponent {
             if let Some(profile) = self.profiles.iter_mut().find(|profile| profile.id == profile_id)
             {
                 profile.has_snapshot = true;
+            }
+            if matches!(&self.applied, AppliedState::Applied { record, .. } if record.profile == profile_id)
+            {
+                self.refresh_applied();
             }
         }
         self.last_update =

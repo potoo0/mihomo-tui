@@ -12,10 +12,12 @@ use tokio::net::{TcpListener, TcpStream};
 
 use super::*;
 use crate::api::Api;
+use crate::components::manage::applied::AppliedProfile;
 use crate::config::{Config, ManageConfig, MihomoApiConfig, default_config};
 use crate::mihomo::{DirectConfig, MihomoPaths};
+use crate::store::manage::applied::AppliedStorage;
 use crate::store::manage::profile::{ProfileMetadata, ProfileSource, SourceSnapshot};
-use crate::utils::atomic_file;
+use crate::utils::{atomic_file, sha256};
 
 #[tokio::test]
 async fn cancelled_apply_restores_the_preview_without_reporting_an_error() -> Result<()> {
@@ -73,6 +75,7 @@ async fn ready_preview(
     ctx.config = Arc::new(config);
     let mut popup = ProfileViewComponent::new(&ctx);
     popup.applier = Some(Arc::new(CancelledApplier));
+    popup.applied_profile = AppliedProfile::with_root(data.path(), &ctx.config);
     popup.profile_storage = storage;
     assert!(matches!(
         popup.update(ManageAction::ProfileViewRequest(Arc::new(entry)).into())?,
@@ -159,7 +162,7 @@ async fn changed_bindings_require_confirmation_before_writing() -> Result<()> {
     assert!(matches!(view.notice, Some(Notice::Changed)));
     assert!(view.candidate.as_ref().unwrap().yaml.contains("mixed-port: 7893"));
     assert_eq!(fs::read_to_string(&runtime)?, "mixed-port: 7890\n");
-    // The second Enter starts Apply. The test backend then cancels it.
+    // The second Enter starts Apply. The test applier then cancels it.
     popup.handle_key_event(KeyCode::Enter.into())?;
     wait_for_preview(&mut popup).await?;
     assert!(matches!(popup.view.as_ref().unwrap().stage, Stage::Applying { .. }));
@@ -234,6 +237,8 @@ async fn reload_progress_allows_scrolling_and_success_invalidates_core_state() -
     assert_eq!(fs::read(runtime)?, confirmed_yaml.as_bytes());
 
     assert!(matches!(actions.try_recv()?, Action::CoreStateChanged));
+    assert!(matches!(actions.try_recv()?, Action::Manage(ManageAction::ProfileApplied)));
+    assert!(AppliedStorage::new(data.path().to_path_buf()).load().unwrap().reloaded);
     Ok(())
 }
 
@@ -271,6 +276,14 @@ async fn reload_failure_keeps_written_config_and_restores_preview_shortcuts() ->
     popup.handle_key_event(KeyCode::Right.into())?;
     let candidate = popup.view.as_ref().unwrap().candidate.as_ref().unwrap();
     let yaml = Arc::clone(&candidate.yaml);
+    // A previous failed reload must not prevent a retry with the same bytes.
+    fs::write(&runtime, yaml.as_bytes())?;
+    popup.applied_profile.record(
+        &popup.view.as_ref().unwrap().id,
+        "Example",
+        sha256::hex_file(&runtime)?,
+        false,
+    );
     let ready_shortcuts = popup.shortcuts();
 
     popup.handle_key_event(KeyCode::Enter.into())?;
@@ -296,6 +309,8 @@ async fn reload_failure_keeps_written_config_and_restores_preview_shortcuts() ->
     assert!(message.message.contains("GET /version failed after writing"));
     assert!(message.message.contains("HTTP status error (503"));
     assert!(message.message.contains("Core is unavailable for maintenance"));
+    assert!(matches!(actions.try_recv()?, Action::Manage(ManageAction::ProfileApplied)));
+    assert!(!AppliedStorage::new(data.path().to_path_buf()).load().unwrap().reloaded);
     assert!(actions.try_recv().is_err());
     assert!(popup.update(Action::Tick)?.is_none());
 
@@ -316,6 +331,29 @@ async fn reload_failure_keeps_written_config_and_restores_preview_shortcuts() ->
 }
 
 #[tokio::test]
+async fn skipping_an_apply_only_notifies_when_the_marker_moves() -> Result<()> {
+    let data = tempfile::tempdir()?;
+    let (mut popup, mut actions) = ready_preview(&data).await?;
+    let runtime = data.path().join("runtime.yaml");
+    let yaml = &popup.view.as_ref().unwrap().candidate.as_ref().unwrap().yaml;
+    fs::write(&runtime, yaml.as_bytes())?;
+    popup.applied_profile.record("other", "Other", sha256::hex_file(&runtime)?, true);
+
+    for reassigned in [true, false] {
+        popup.handle_key_event(KeyCode::Enter.into())?;
+        wait_for_preview(&mut popup).await?;
+        let view = popup.view.as_ref().unwrap();
+        assert!(matches!(view.stage, Stage::Ready));
+        assert!(matches!(view.notice, Some(Notice::Unchanged)));
+        if reassigned {
+            assert!(matches!(actions.try_recv()?, Action::Manage(ManageAction::ProfileApplied)));
+        }
+        assert!(actions.try_recv().is_err());
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_failed_recheck_keeps_the_previous_preview() -> Result<()> {
     let data = tempfile::tempdir()?;
     let (mut popup, mut actions) = ready_preview(&data).await?;
@@ -332,6 +370,23 @@ async fn a_failed_recheck_keeps_the_previous_preview() -> Result<()> {
     assert_eq!(view.candidate.as_ref().unwrap().yaml, yaml);
     assert!(actions.try_recv().is_err());
     Ok(())
+}
+
+pub(in crate::components::manage::profile) async fn preview_yaml(
+    ctx: &ComponentContext,
+    storage: ProfileStorage,
+    request: Action,
+) -> Result<String> {
+    let mut popup = ProfileViewComponent::new(ctx);
+    popup.profile_storage = storage;
+    popup.update(request)?;
+    wait_for_preview(&mut popup).await?;
+    let Some(Action::SpawnExternalEditor { filepath, .. }) =
+        popup.handle_key_event(KeyCode::Char('v').into())?
+    else {
+        anyhow::bail!("expected a viewer preview");
+    };
+    Ok(fs::read_to_string(filepath)?)
 }
 
 async fn mock_version_server(

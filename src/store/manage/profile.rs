@@ -137,6 +137,13 @@ impl ProfileStorage {
         Ok(scan)
     }
 
+    /// Whether `id` names a Profile that [`Self::scan`] would list: a directory whose metadata
+    /// can be read.
+    pub fn exists(&self, id: &str) -> bool {
+        self.profile_directory(id)
+            .is_ok_and(|directory| read_metadata(&directory.join(PROFILE_METADATA_FILE)).is_ok())
+    }
+
     pub async fn refresh(&self, entry: &ProfileEntry) -> Result<()> {
         let directory = self.profile_directory(&entry.id)?;
         let snapshot = read_source_with(&entry.metadata.source, SourceSnapshot::try_from).await?;
@@ -437,6 +444,30 @@ mod tests {
 
         assert!(storage.rename(&id, "   ".into()).is_err());
         assert_eq!(storage.scan()?.entries[0].metadata.name, "Renamed");
+        Ok(())
+    }
+
+    #[test]
+    fn exists_requires_a_readable_profile_directory() -> Result<()> {
+        let data = tempfile::tempdir()?;
+        let storage = ProfileStorage::new(data.path().to_path_buf());
+        let id = storage.create(
+            &ProfileMetadata {
+                name: "Example".into(),
+                source: ProfileSource::Url { url: "https://example.com/config".into() },
+                overrides: Vec::new(),
+            },
+            &SourceSnapshot::try_from(b"mixed-port: 7890\n".to_vec())?,
+        )?;
+        assert!(storage.exists(&id));
+        assert!(!storage.exists("profile-missing"));
+        assert!(!storage.exists(".import-staged"));
+
+        // Unreadable metadata leaves the Profile out of `scan`, so it does not exist either.
+        let metadata = storage.profile_directory(&id)?.join(PROFILE_METADATA_FILE);
+        fs::write(&metadata, "name: ''\nsource: {type: file, path: source.yaml}\n")?;
+        assert!(!storage.exists(&id));
+        assert_eq!(storage.scan()?.entries.len(), 0);
         Ok(())
     }
 

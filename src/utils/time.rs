@@ -37,8 +37,24 @@ pub fn format_datetime(dt: OffsetDateTime) -> Option<Box<str>> {
 ///
 /// * `0s` if the value is in the future
 pub fn format_time_from_now(dt: OffsetDateTime) -> String {
-    let secs = (OffsetDateTime::now_utc() - dt).whole_seconds().max(0);
+    format_elapsed((OffsetDateTime::now_utc() - dt).whole_seconds())
+}
 
+/// Format unix timestamp as a compact elapsed time from now, such as `1s`, `59s`, or `1m`
+///
+/// # Arguments
+///
+/// * `ts` - unix timestamp in seconds
+///
+/// # Returns
+///
+/// * `0s` if the value is in the future
+pub fn format_timestamp_from_now(ts: i64) -> String {
+    format_elapsed(OffsetDateTime::now_utc().unix_timestamp() - ts)
+}
+
+fn format_elapsed(secs: i64) -> String {
+    let secs = secs.max(0);
     match secs {
         0..=59 => format!("{secs}s"),
         60..=3_599 => format!("{}m", secs / 60),
@@ -82,5 +98,13 @@ mod tests {
         let ts = dt.unix_timestamp() as u64;
         let formatted = format_timestamp(ts).unwrap();
         assert_eq!(&formatted, "2006-01-08");
+    }
+
+    #[test]
+    fn test_format_timestamp_from_now() {
+        let now = OffsetDateTime::now_utc().unix_timestamp();
+        assert_eq!(format_timestamp_from_now(now), "0s");
+        assert_eq!(format_timestamp_from_now(now + 60), "0s", "future values clamp to 0s");
+        assert_eq!(format_timestamp_from_now(now - 3_600), "1h");
     }
 }
