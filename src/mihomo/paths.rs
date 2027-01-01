@@ -14,7 +14,9 @@ use serde::Deserialize;
 pub struct MihomoPaths {
     /// The Mihomo executable; `mihomo-tui core download` installs it here.
     pub core_path: PathBuf,
-    /// Direct creates this directory before starting Mihomo if it is missing.
+    /// Use a dedicated path containing a directory named `mihomo`, such as `/etc/mihomo`
+    /// or `/var/lib/mihomo/my-data`. The username in `/home/<user>/` doesn't count.
+    /// Direct creates this directory if missing. Uninstall can remove all its contents.
     pub data_dir: PathBuf,
     /// The Mihomo configuration file, written by the Profiles tab's Apply action.
     ///
@@ -79,7 +81,7 @@ impl MihomoPaths {
             );
             *path = normalize_path(path);
         }
-        Ok(())
+        check_data_directory(&self.data_dir)
     }
 
     /// Checks what an operation needs before it touches Mihomo:
@@ -167,6 +169,31 @@ impl MihomoPaths {
         let data_dir = fs::canonicalize(&self.data_dir);
         directory.starts_with(data_dir.as_deref().unwrap_or(&self.data_dir))
     }
+}
+
+// Validate the normalized configuration path even when the directory doesn't exist yet.
+fn check_data_directory(path: &Path) -> Result<()> {
+    let dirs = directories::BaseDirs::new().context("Cannot determine home directory")?;
+    let home = dirs.home_dir();
+    // Ignore the username even when managing another user's installation.
+    let relative = if let Ok(rest) = path.strip_prefix("/home") {
+        let mut parts = rest.components();
+        parts.next();
+        parts.as_path()
+    } else {
+        path.strip_prefix(home).unwrap_or(path)
+    };
+    ensure!(
+        relative.iter().any(|part| part == "mihomo"),
+        "`manage.data-dir` must contain a directory named `mihomo`, got {path:?}"
+    );
+
+    let roots = [home, dirs.config_dir(), dirs.data_local_dir(), dirs.cache_dir()];
+    ensure!(
+        !roots.iter().any(|dir| dir.starts_with(path)),
+        "`manage.data-dir` cannot be a user directory root or its ancestor, got {path:?}"
+    );
+    Ok(())
 }
 
 /// The metadata of `path`, or `None` when it does not exist. Any other error is returned, so
@@ -272,24 +299,55 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn data_directory_requires_a_dedicated_path() {
+        for path in [
+            "/",
+            "/etc",
+            "/var/lib",
+            "/etc/my-mihomo/data",
+            "/tmp/mihomo-tui",
+            "/home/mihomo",
+            "/home/mihomo/Documents",
+            "/home/another/Mihomo",
+        ] {
+            assert!(check_data_directory(Path::new(path)).is_err(), "{path}");
+        }
+        let dirs = directories::BaseDirs::new().unwrap();
+        for path in [dirs.home_dir(), dirs.config_dir(), dirs.cache_dir(), dirs.data_local_dir()] {
+            assert!(check_data_directory(path).is_err(), "{path:?}");
+        }
+        for path in [
+            "/etc/mihomo",
+            "/var/lib/mihomo/my-data",
+            "/opt/mihomo/instances/work/data",
+            "/home/mihomo/.config/mihomo",
+            "/home/another/mihomo/data",
+            "/usr/share/mihomo",
+        ] {
+            assert!(check_data_directory(Path::new(path)).is_ok(), "{path}");
+        }
+    }
+
     #[test]
     fn configuration_and_arguments_normalize_paths_before_files_exist() -> Result<()> {
         let directory = tempfile::tempdir()?;
         let base = directory.path();
         let mut paths = MihomoPaths {
             core_path: "../bin/./mihomo".into(),
-            data_dir: base.join("missing/../data"),
+            data_dir: base.join("missing/../mihomo/data"),
             config_path: "../data/../config.yaml".into(),
         };
         paths.resolve_relative_to(&base.join("tui"))?;
         assert_eq!(paths.core_path, base.join("bin/mihomo"));
-        assert_eq!(paths.data_dir, base.join("data"));
+        assert_eq!(paths.data_dir, base.join("mihomo/data"));
         assert_eq!(paths.config_path, base.join("config.yaml"));
 
         let argv = [
             base.join("old/../bin/mihomo").display().to_string(),
             "-d".to_owned(),
-            base.join("old/../data").display().to_string(),
+            base.join("old/../mihomo/data").display().to_string(),
             "-f".to_owned(),
             base.join("data/../config.yaml").display().to_string(),
         ];
@@ -306,7 +364,7 @@ mod tests {
         std::os::unix::fs::symlink(base.join("other/data"), base.join("link"))?;
         let mut paths = MihomoPaths {
             core_path: "mihomo".into(),
-            data_dir: "link".into(),
+            data_dir: "link/mihomo".into(),
             config_path: "link/../config.yaml".into(),
         };
         paths.resolve_relative_to(base)?;
@@ -442,13 +500,13 @@ mod tests {
         let directory = tempfile::tempdir()?;
         let paths = |config_path: PathBuf| MihomoPaths {
             core_path: PathBuf::from("/usr/bin/mihomo"),
-            data_dir: directory.path().join("data"),
+            data_dir: directory.path().join("mihomo"),
             config_path,
         };
 
-        let mut inside = paths(directory.path().join("data/../data/config.yaml"));
+        let mut inside = paths(directory.path().join("data/../mihomo/config.yaml"));
         inside.resolve_relative_to(directory.path())?;
-        assert_eq!(inside.config_directory(), directory.path().join("data"));
+        assert_eq!(inside.config_directory(), directory.path().join("mihomo"));
         assert!(inside.data_dir_contains(&inside.config_directory()));
 
         fs::create_dir_all(directory.path().join("etc/mihomo"))?;

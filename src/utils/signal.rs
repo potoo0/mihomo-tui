@@ -57,7 +57,7 @@ impl SigintGuard {
         INTERRUPTED.load(Ordering::SeqCst)
     }
 
-    #[cfg(any(target_os = "linux", test))]
+    #[cfg(any(all(core_manage, target_os = "linux"), test))]
     pub fn restore(mut self) -> io::Result<()> {
         self.restore_handler()
     }

@@ -2,7 +2,7 @@
 set -uo pipefail
 . /src/tests/e2e/lib/check.sh
 
-config=$W/data/config.yaml
+config=$W/mihomo/config.yaml
 
 # The Core was stopped through the CLI before the tape ended.
 expect_no_core

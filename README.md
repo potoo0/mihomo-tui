@@ -90,9 +90,10 @@ $ mihomo-tui -h
 Usage: mihomo-tui [OPTIONS] [COMMAND]
 
 Commands:
-  update  Update mihomo-tui
-  core    Manage the local Mihomo Core
-  help    Print this message or the help of the given subcommand(s)
+  update     Update mihomo-tui
+  uninstall  Uninstall the managed Core and optionally remove mihomo-tui and local data
+  core       Manage the local Mihomo Core
+  help       Print this message or the help of the given subcommand(s)
 
 Options:
   -c, --config <CONFIG_FILE>
@@ -207,6 +208,24 @@ Direct confirms the Mihomo executable's fingerprint on first use and whenever th
 or its path changes; a user-owned executable in your home directory is trusted without
 asking when its path is private and it carries no file capabilities. Stop only ever
 signals the process this tool started, never an external Mihomo.
+
+### Uninstall
+
+Run `mihomo-tui core uninstall` to stop a managed Direct process or stop, disable and
+remove the managed systemd unit. In a terminal, you can then remove Core management
+files such as trust records, logs and the applied Profile marker. A second prompt
+covers the Mihomo configuration, **all contents of the data directory** and the
+Mihomo executable together. Review the listed paths before answering `y`.
+
+Run `mihomo-tui uninstall` for the same Core cleanup plus separate prompts for
+Profiles and Overrides, TUI configuration and logs, and the running TUI executable.
+Use `--config` to select the TUI configuration. If it cannot be read, cleanup skips
+the configured Core and log paths. The Direct lock file stays in place to keep
+concurrent operations synchronized.
+
+Press Enter to keep a group. Without a terminal, both commands skip optional file
+removal. Only the system service uninstall can request sudo. For packages installed
+by a package manager, keep the executables and uninstall them through that manager.
 
 ## Acknowledgments
 

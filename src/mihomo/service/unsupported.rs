@@ -6,6 +6,7 @@ use crate::mihomo::{
     ApplyProfile, BackendError, CoreAction, CoreBackend, CoreSnapshot, ProfileApplier,
     ServiceBackend,
 };
+use crate::utils::signal::SigintGuard;
 
 const UNAVAILABLE: &str = "System service management is not implemented on this platform";
 
@@ -24,7 +25,7 @@ impl ServiceBackend for Service {
         Err(BackendError::Unsupported(UNAVAILABLE))
     }
 
-    fn uninstall(&self) -> Result<(), BackendError> {
+    fn uninstall(&self, _: &SigintGuard) -> Result<(), BackendError> {
         Err(BackendError::Unsupported(UNAVAILABLE))
     }
 }

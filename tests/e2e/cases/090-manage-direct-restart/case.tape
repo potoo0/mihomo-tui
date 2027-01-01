@@ -9,7 +9,7 @@ Hide
 Type "record=$XDG_RUNTIME_DIR/mihomo-tui/direct/process.json; cp $record before.json; pgrep -x mihomo >before.pid"
 Enter
 Wait+Prompt
-Type "mv data/config.yaml saved.yaml"
+Type "mv mihomo/config.yaml saved.yaml"
 Enter
 Wait+Prompt
 Show
@@ -25,7 +25,7 @@ Wait+Prompt
 Type "curl -fsS -m 5 -H 'Authorization: Bearer e2e-secret' http://127.0.0.1:19096/version >version.json"
 Enter
 Wait+Prompt
-Type "mv saved.yaml data/config.yaml"
+Type "mv saved.yaml mihomo/config.yaml"
 Enter
 Wait+Prompt
 Show

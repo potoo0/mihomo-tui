@@ -61,6 +61,10 @@ impl AppliedStorage {
         Self::new(get_project_dir().data_local_dir().to_path_buf())
     }
 
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// The last Apply, or `None` when there is no readable record.
     pub fn load(&self) -> Option<AppliedRecord> {
         let bytes = match fs::read(&self.path) {

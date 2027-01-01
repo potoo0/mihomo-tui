@@ -8,6 +8,7 @@ cfg_select! {
     target_os = "linux" => {
         mod linux;
         pub(super) use linux::Direct;
+        pub use linux::State as DirectState;
     }
     _ => {
         mod unsupported;

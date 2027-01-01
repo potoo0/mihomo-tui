@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::config::{Config, ManageConfig, MihomoApiConfig};
+use crate::utils::signal::SigintGuard;
 
 mod apply;
 mod direct;
@@ -26,8 +27,12 @@ mod service;
 
 pub use apply::{ApplyEvent, ApplyProfile, ApplyStep};
 use direct::Direct;
+#[cfg(target_os = "linux")]
+pub use direct::DirectState;
 pub use direct::{DirectConfig, DirectPaths};
 pub use paths::{MihomoPaths, PathMatches};
+#[cfg(target_os = "linux")]
+pub use process::find_external;
 #[cfg(target_os = "linux")]
 pub use protected_profile::ProtectedProfileApply;
 pub use service::{InstallOptions, Service, ServiceConfig, ServiceStatus};
@@ -145,7 +150,7 @@ pub trait ServiceBackend: CoreBackend {
     fn new(config: ServiceConfig, api: MihomoApiConfig) -> Self;
     fn inspect_service(&self) -> Result<ServiceStatus, BackendError>;
     fn install(&self, options: InstallOptions) -> Result<ServiceStatus, BackendError>;
-    fn uninstall(&self) -> Result<(), BackendError>;
+    fn uninstall(&self, guard: &SigintGuard) -> Result<(), BackendError>;
 }
 
 pub enum CoreManager {

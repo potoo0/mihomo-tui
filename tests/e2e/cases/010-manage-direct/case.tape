@@ -28,7 +28,7 @@ Wait+Screen "/Data directory/"
 Type "s"
 Wait+Screen@10s "/Running \(PID \d+\)/"
 # The relative data directory is shown resolved, without the `x/..` detour.
-Wait+Screen "/\/work\/010-manage-direct\/data/"
+Wait+Screen "/\/work\/010-manage-direct\/mihomo/"
 State before.state.json
 Type "r"
 Wait+Screen@10s "/Running \(PID \d+\)/"

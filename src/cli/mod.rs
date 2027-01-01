@@ -11,12 +11,15 @@ use crate::mihomo::BackendError;
 #[cfg(core_manage)]
 mod core;
 mod tui;
+mod uninstall;
 mod update;
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
     #[command(about = concat!("Update ", env!("CARGO_PKG_NAME")))]
     Update,
+    /// Uninstall the managed Core and optionally remove mihomo-tui and local data.
+    Uninstall,
     #[cfg(core_manage)]
     /// Manage the local Mihomo Core
     Core {
@@ -72,6 +75,7 @@ pub async fn run() -> anyhow::Result<ExitCode> {
     let result = match args.command {
         None => tui::run(args.tui).await,
         Some(Command::Update) => update::run(args.tui).await,
+        Some(Command::Uninstall) => uninstall::run(args.tui.config, uninstall::Scope::All).await,
         #[cfg(core_manage)]
         Some(Command::Core { action }) => action.run(args.tui.config).await,
     };
@@ -81,7 +85,7 @@ pub async fn run() -> anyhow::Result<ExitCode> {
         Err(error) if matches!(error.downcast_ref(), Some(BackendError::Cancelled)) => {
             Ok(ExitCode::from(130))
         }
-        Err(error) => Err(error),
+        Err(error) => error.downcast::<uninstall::Error>().map(ExitCode::from),
     }
 }
 

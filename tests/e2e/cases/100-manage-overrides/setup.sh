@@ -5,4 +5,4 @@ set -euo pipefail
 setup_direct
 seed_profile profile-minimal minimal
 # Start with a third value, distinct from either Override.
-sed -i 's/^log-level: warning$/log-level: info/' "$W/data/config.yaml"
+sed -i 's/^log-level: warning$/log-level: info/' "$W/mihomo/config.yaml"

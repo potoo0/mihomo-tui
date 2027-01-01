@@ -22,18 +22,21 @@ impl ServiceConfig {
 impl Service {
     /// Allow cancellation during authentication and validation, then keep the guard until
     /// all changes to the unit and systemd have finished.
-    fn prepare_change(&self, check: impl Fn() -> Result<()>) -> Result<SigintGuard, BackendError> {
-        let guard = SigintGuard::install().context("Handle SIGINT during service unit changes")?;
+    fn prepare_change(
+        &self,
+        guard: &SigintGuard,
+        check: impl Fn() -> Result<()>,
+    ) -> Result<(), BackendError> {
         if self.privilege == Privilege::Sudo {
             check()?;
-            self.privilege.authenticate(&guard)?;
+            self.privilege.authenticate(guard)?;
         }
         // The unit may have changed while sudo was waiting for a password.
         check()?;
         if guard.interrupted() {
             return Err(BackendError::Cancelled);
         }
-        Ok(guard)
+        Ok(())
     }
 
     /// Keep terminal Ctrl+C away from the child during a multi-step unit change.
@@ -55,7 +58,8 @@ impl ServiceBackend for Service {
         let config = &self.config;
         let unit_path = config.unit_path();
         let unit = template::render(&config.paths);
-        let _guard = self.prepare_change(|| {
+        let guard = SigintGuard::install().context("Handle SIGINT during service installation")?;
+        self.prepare_change(&guard, || {
             // The unit only names the paths; Mihomo reads the configuration when it starts.
             Executable::open_for_service(&config.paths.core_path)?;
             let status = self.inspect_service()?;
@@ -70,10 +74,10 @@ impl ServiceBackend for Service {
         self.inspect_service()
     }
 
-    fn uninstall(&self) -> Result<(), BackendError> {
+    fn uninstall(&self, guard: &SigintGuard) -> Result<(), BackendError> {
         let unit = self.config.unit_name.as_ref();
         let unit_path = self.config.unit_path();
-        let _guard = self.prepare_change(|| {
+        self.prepare_change(guard, || {
             let status = self.inspect_service()?;
             ensure!(status.installed, "Mihomo service unit {unit:?} is not installed");
             ensure!(
@@ -148,16 +152,19 @@ mod tests {
             privilege: Privilege::Root,
             api: crate::config::default_config()?.mihomo,
         };
-        let result = service.prepare_change(|| {
+        let guard = SigintGuard::install()?;
+        let result = service.prepare_change(&guard, || {
             // SAFETY: the guard is active and raise targets the calling thread.
             assert_eq!(unsafe { libc::raise(libc::SIGINT) }, 0);
             Ok(())
         });
         assert!(matches!(result, Err(BackendError::Cancelled)));
 
-        let guard = service.prepare_change(|| Ok(()))?;
+        drop(guard);
+        let guard = SigintGuard::install()?;
+        service.prepare_change(&guard, || Ok(()))?;
         assert!(!guard.interrupted());
-        // SAFETY: the returned guard still handles SIGINT on this thread.
+        // SAFETY: the caller's guard still handles SIGINT on this thread.
         assert_eq!(unsafe { libc::raise(libc::SIGINT) }, 0);
         assert!(guard.interrupted());
         Ok(())

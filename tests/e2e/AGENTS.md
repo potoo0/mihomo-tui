@@ -53,7 +53,7 @@ cases/040-manage-service/
 ```
 
 - `setup.sh`: helpers in `lib/fixtures.sh` (`render`, `seed_profile`, `install_home_core`).
-  `render_direct <core> [data-dir] [config-path] [api]` defaults to `$W/data` and
+  `render_direct <core> [data-dir] [config-path] [api]` defaults to `$W/mihomo` and
   `config.yaml` inside the chosen data directory. Use `setup_direct` for a trusted Core
   with an initial configuration. All HTTP cases use `http://127.0.0.1:19096` in separate
   network namespaces. Only 030 passes a Unix socket.

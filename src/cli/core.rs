@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, ensure};
 use clap::Subcommand;
 
+use super::uninstall;
 use crate::config;
 use crate::mihomo::{
     BackendError, CoreAction, CoreManager, InstallOptions, Service, ServiceBackend, download,
@@ -30,7 +31,7 @@ pub(super) enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// Uninstall the system service.
+    /// Uninstall the managed Core and optionally remove its files.
     Uninstall,
     /// Show the managed Core status.
     Status,
@@ -44,6 +45,9 @@ pub(super) enum Command {
 
 impl Command {
     pub(super) async fn run(self, config_path: Option<PathBuf>) -> Result<()> {
+        if let Self::Uninstall = self {
+            return uninstall::run(config_path, uninstall::Scope::Core).await;
+        }
         let config = config::load(config_path)?;
         if let Self::Download { version, asset, output } = self {
             return download::run(&config, version.as_deref(), asset.as_deref(), output).await;
@@ -57,18 +61,12 @@ impl Command {
     fn manage(self, manager: Option<CoreManager>) -> Result<()> {
         let service = manager.as_ref().and_then(CoreManager::service);
         let action = match self {
-            Self::Download { .. } => unreachable!("handled asynchronously in run"),
+            Self::Download { .. } | Self::Uninstall => unreachable!("handled in run"),
             Self::Install { force } => {
                 let service = service.context("Core install requires manage.mode: service")?;
                 let force = force || confirm_overwrite(service)?;
                 let status = service.install(InstallOptions { force })?;
                 println!("{status}");
-                return Ok(());
-            }
-            Self::Uninstall => {
-                let service = service.context("Core uninstall requires manage.mode: service")?;
-                service.uninstall()?;
-                println!("Mihomo service uninstalled");
                 return Ok(());
             }
             Self::Status => CoreAction::Status,

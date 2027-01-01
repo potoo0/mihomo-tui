@@ -47,6 +47,11 @@ Wait+Prompt
 Type "tui core uninstall"
 Enter
 Wait+Screen@10s "/Mihomo service uninstalled/"
+# Both default answers keep the state and the installation.
+Wait+Screen "Remove Core management files?"
+Enter
+Wait+Screen "Remove Mihomo configuration, data directory and executable?"
+Enter
 Wait+Prompt
 Show
 Screenshot final.png

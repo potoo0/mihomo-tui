@@ -25,6 +25,19 @@ Shift+Tab
 Wait+Screen "Data directory"
 q
 Wait+Prompt
+# Cancelling sudo must leave the unit installed and skip every cleanup prompt.
+Type "clear"
+Enter
+Wait+Prompt
+Type "tui core uninstall; echo $? > cancel.status"
+Enter
+Wait+Screen@10s "password for tester:"
+Ctrl+c
+Wait+Screen@10s "Uninstall interrupted."
+Wait+Screen "Remaining files:"
+Wait+Screen "/etc/systemd/system/mihomo-tui-e2e.service"
+Wait+Prompt
+AssertAbsent "Remove Mihomo configuration"
 # The unit stays installed and inactive; check.sh asserts the state.
 Screenshot final.png
 State final.state.json

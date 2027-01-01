@@ -11,6 +11,12 @@ const UNAVAILABLE: &str = "Direct Mihomo management is not implemented on this p
 
 pub struct Direct;
 
+impl Direct {
+    pub fn stop_for_uninstall(&self) -> anyhow::Result<()> {
+        Err(BackendError::Unsupported(UNAVAILABLE).into())
+    }
+}
+
 impl DirectPaths {
     pub fn for_current_user() -> Option<Self> {
         None

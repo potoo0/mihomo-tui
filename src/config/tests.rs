@@ -146,9 +146,9 @@ fn service_config(settings: &str) -> String {
         "mihomo-api: http://127.0.0.1:9090
 manage:
   mode: service
-  core-path: mihomo
-  data-dir: data
-  config-path: data/config.yaml
+  core-path: bin/mihomo
+  data-dir: mihomo/data
+  config-path: mihomo/config.yaml
   {settings}
 "
     )
@@ -168,9 +168,9 @@ fn load_resolves_service_paths_and_options() {
         let Some(ManageConfig::Service(service)) = &config.manage else {
             panic!("expected service management");
         };
-        assert_eq!(service.paths.core_path, base.join("mihomo"));
-        assert_eq!(service.paths.data_dir, base.join("data"));
-        assert_eq!(service.paths.config_path, base.join("data").join("config.yaml"));
+        assert_eq!(service.paths.core_path, base.join("bin/mihomo"));
+        assert_eq!(service.paths.data_dir, base.join("mihomo/data"));
+        assert_eq!(service.paths.config_path, base.join("mihomo/config.yaml"));
         assert_eq!(service.starts_at_boot, starts_at_boot);
         assert_eq!(service.unit_name.as_ref(), unit);
     }
@@ -184,6 +184,36 @@ fn invalid_service_unit_names_are_rejected() {
         fs::write(&cfg_path.0, service_config(&format!("unit: {unit:?}"))).unwrap();
         assert!(load(Some(cfg_path.0.clone())).is_err(), "accepted the invalid unit name {unit:?}");
     }
+}
+
+#[cfg(all(core_manage, target_os = "linux"))]
+#[test]
+fn load_checks_the_normalized_data_directory_in_both_modes() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let file = dir.path().join("tui.yaml");
+    for mode in ["direct", "service"] {
+        let yaml = |data_dir: &str| {
+            format!(
+                "mihomo-api: http://localhost
+manage:
+  mode: {mode}
+  core-path: /usr/bin/mihomo
+  config-path: /etc/mihomo/config.yaml
+  data-dir: {data_dir}"
+            )
+        };
+        fs::write(&file, yaml("/etc/mihomo/.."))?;
+        let error = load(Some(file.clone())).expect_err("accepted /etc");
+        assert!(error.to_string().contains("manage.data-dir"), "{error}");
+
+        fs::write(&file, yaml("mihomo/my-data"))?;
+        let loaded = load(Some(file.clone()))?;
+        assert_eq!(
+            loaded.manage.as_ref().unwrap().paths().data_dir,
+            dir.path().join("mihomo/my-data")
+        );
+    }
+    Ok(())
 }
 
 #[test]

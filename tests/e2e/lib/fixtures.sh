@@ -28,7 +28,7 @@ install_home_core() {
 # Render only the TUI config so cases can choose the Core and initial files.
 render_direct() {
   local core=$1
-  local data=${2:-$W/data}
+  local data=${2:-$W/mihomo}
   local config=${3:-$data/config.yaml}
   local api=${4:-http://127.0.0.1:19096}
   render "$fixtures/tui/direct.yaml" "$W/tui.yaml" \
@@ -42,8 +42,8 @@ render_direct() {
 setup_direct() {
   install_home_core
   render_direct /home/tester/.local/bin/mihomo
-  mkdir -p "$W/data"
-  render "$fixtures/mihomo/initial.yaml" "$W/data/config.yaml"
+  mkdir -p "$W/mihomo"
+  render "$fixtures/mihomo/initial.yaml" "$W/mihomo/config.yaml"
 }
 
 # Prepare the protected paths and configuration. Each case controls the unit.

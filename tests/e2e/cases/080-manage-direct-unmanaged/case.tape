@@ -3,7 +3,7 @@ Source ../../lib/header.tape
 
 Hide
 # Run the real Core as tester outside the Direct backend.
-Type "nohup ~/.local/bin/mihomo -d $W/data >external.log 2>&1 & echo $! >external.pid"
+Type "nohup ~/.local/bin/mihomo -d $W/mihomo >external.log 2>&1 & echo $! >external.pid"
 Enter
 Wait+Prompt
 Type "curl -fsS --retry 3 --retry-connrefused -H 'Authorization: Bearer e2e-secret' http://127.0.0.1:19096/version"
@@ -28,7 +28,7 @@ Wait+Screen "Name: Minimal"
 q
 Wait+Prompt
 Hide
-Type "for action in start stop restart; do tui core $action >$action.log 2>&1; echo $? >$action.status; done"
+Type "for action in start stop restart uninstall; do tui core $action >$action.log 2>&1; echo $? >$action.status; done"
 Enter
 Wait+Prompt
 Show

@@ -14,7 +14,7 @@ use crate::utils::atomic_file;
 
 /// Holds the exclusive Direct lock until the state is dropped.
 pub struct State {
-    _lock: File,
+    _lock: FileLock,
     pub paths: DirectPaths,
 }
 
@@ -31,19 +31,78 @@ impl DirectPaths {
     pub fn for_current_user() -> Option<Self> {
         Some(Self::default())
     }
+
+    /// Collect candidates before stopping the Core. The process record normally
+    /// disappears during Stop, so check for it again before offering cleanup.
+    pub fn cleanup_files(&self) -> Result<Vec<PathBuf>> {
+        let mut files = vec![self.record.clone(), self.trust.clone(), self.log.clone()];
+        if self.data_dir.is_dir() && !self.data_dir.is_symlink() {
+            for entry in fs::read_dir(&self.data_dir)? {
+                let entry = entry?;
+                if super::logs::archive_key(&entry.file_name().to_string_lossy()).is_some() {
+                    files.push(entry.path());
+                }
+            }
+        }
+        Ok(files)
+    }
 }
 
-impl State {
-    pub fn open(paths: DirectPaths) -> Result<Self> {
+struct FileLock {
+    _file: File,
+}
+
+impl FileLock {
+    fn lock(paths: &DirectPaths) -> Result<Self> {
+        let file = Self::open(paths)?;
+        file.lock().context("Lock Direct Mihomo state")?;
+        Ok(Self { _file: file })
+    }
+
+    fn try_lock(paths: &DirectPaths) -> Result<Self> {
+        let file = Self::open(paths)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Self { _file: file }),
+            Err(fs::TryLockError::WouldBlock) => {
+                anyhow::bail!("Direct Mihomo is busy. Try again later.")
+            }
+            Err(fs::TryLockError::Error(error)) => Err(error).context("Lock Direct Mihomo state"),
+        }
+    }
+
+    fn open(paths: &DirectPaths) -> Result<File> {
         prepare_dir(&paths.runtime_dir)?;
-        prepare_dir(&paths.data_dir)?;
-        let lock = OpenOptions::new()
+        Ok(OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(false)
             .mode(0o600)
-            .open(&paths.lock)?;
-        lock.lock().context("Lock Direct Mihomo state")?;
+            .open(&paths.lock)?)
+    }
+}
+
+impl State {
+    pub fn open(paths: DirectPaths) -> Result<Self> {
+        let lock = FileLock::lock(&paths)?;
+        Self::new(paths, lock)
+    }
+
+    pub fn try_open(paths: DirectPaths) -> Result<Self> {
+        let lock = FileLock::try_lock(&paths)?;
+        Self::new(paths, lock)
+    }
+
+    /// Cleaning up another mode's leftover Direct files must never stop a live Core.
+    pub fn lock_for_cleanup(paths: DirectPaths) -> Result<Self> {
+        let state = Self::try_open(paths)?;
+        if let Some(core) = state.load_record()? {
+            ensure!(!core.process.is_alive()?, "Direct Mihomo is still running");
+        }
+        Ok(state)
+    }
+
+    fn new(paths: DirectPaths, lock: FileLock) -> Result<Self> {
+        prepare_dir(&paths.data_dir)?;
         Ok(Self { _lock: lock, paths })
     }
 
@@ -114,6 +173,50 @@ mod tests {
         assert_eq!(paths.log, dir.path().join("data/mihomo.log"));
         assert!(!paths.runtime_dir.exists());
         assert!(!paths.data_dir.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn cleanup_selects_only_known_files_and_refuses_a_live_record() -> Result<()> {
+        let directory = TempDir::new()?;
+        let paths =
+            DirectPaths::new(directory.path().join("runtime"), directory.path().join("data"));
+        let state = State::open(paths.clone())?;
+        let archive = paths.data_dir.join("mihomo.2020-01-02T03-04-05.006Z.log");
+        fs::write(&archive, "")?;
+        fs::write(paths.data_dir.join("mihomo.notes.log"), "")?;
+        let mut core = RunningCore {
+            process: ProcessRecord::read(std::process::id())?.unwrap(),
+            config_path: directory.path().join("config.yaml"),
+        };
+        state.save_record(&core)?;
+        drop(state);
+        assert!(State::lock_for_cleanup(paths.clone()).is_err());
+
+        core.process.pid = 0;
+        let state = State::open(paths.clone())?;
+        state.save_record(&core)?;
+        drop(state);
+        let _locked = State::lock_for_cleanup(paths.clone())?;
+        assert_eq!(paths.cleanup_files()?, [paths.record, paths.trust, paths.log, archive]);
+        Ok(())
+    }
+
+    #[test]
+    fn cleanup_refuses_a_busy_lock_and_keeps_it_until_dropped() -> Result<()> {
+        let directory = TempDir::new()?;
+        let paths =
+            DirectPaths::new(directory.path().join("runtime"), directory.path().join("data"));
+        let state = State::open(paths.clone())?;
+        let Err(error) = State::lock_for_cleanup(paths.clone()) else {
+            panic!("Expected lock contention")
+        };
+        assert!(error.to_string().contains("busy"));
+        drop(state);
+        let cleanup = State::lock_for_cleanup(paths.clone())?;
+        assert!(State::lock_for_cleanup(paths.clone()).is_err());
+        drop(cleanup);
+        State::lock_for_cleanup(paths.clone())?;
         Ok(())
     }
 

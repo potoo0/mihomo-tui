@@ -94,6 +94,9 @@ zbus = { version = "6.12", default-features = false, features = ["tokio"] }
 [target.'cfg(unix)'.dependencies]
 signal-hook = "0.4.1"
 
+[target.'cfg(windows)'.dependencies]
+tokio = { version = "1", features = ["signal"] }
+
 [build-dependencies]
 anyhow = "1.0.99"
 vergen-gitcl = { version = "10.0.0", features = ["build", "cargo"] }

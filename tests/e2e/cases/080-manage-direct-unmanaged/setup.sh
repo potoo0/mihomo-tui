@@ -4,4 +4,4 @@ set -euo pipefail
 
 setup_direct
 seed_profile profile-minimal minimal
-cp "$W/data/config.yaml" "$W/before.yaml"
+cp "$W/mihomo/config.yaml" "$W/before.yaml"

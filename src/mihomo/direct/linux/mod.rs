@@ -8,7 +8,8 @@ mod trust;
 
 use anyhow::{Result, anyhow};
 
-use self::state::{RunningCore, State};
+use self::state::RunningCore;
+pub use self::state::State;
 use super::{DirectConfig, DirectPaths};
 use crate::config::MihomoApiConfig;
 use crate::mihomo::process::{Executable, find_external};
@@ -51,6 +52,13 @@ impl CoreBackend for Direct {
 }
 
 impl Direct {
+    /// Keep the same lock through Stop and the subsequent file cleanup.
+    pub fn stop_for_uninstall(&self) -> Result<State> {
+        let state = State::try_open(DirectPaths::default())?;
+        self.run_locked(&state, CoreAction::Stop)?;
+        Ok(state)
+    }
+
     fn run_locked(&self, state: &State, action: CoreAction) -> Result<CoreStatus, BackendError> {
         use CoreAction::{Restart, Start, Status, Stop};
         use Presence::{Absent, Managed, Unmanaged};

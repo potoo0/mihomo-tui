@@ -89,7 +89,7 @@ fn archive(path: &Path) -> Result<()> {
 }
 
 /// Parses a Mihomo log archive name into its timestamp and collision suffix.
-fn archive_key(name: &str) -> Option<(PrimitiveDateTime, u64)> {
+pub(super) fn archive_key(name: &str) -> Option<(PrimitiveDateTime, u64)> {
     let name = name.strip_prefix("mihomo.")?.strip_suffix(".log")?;
     let (timestamp, suffix) = name.split_at_checked(TIMESTAMP_LEN)?;
     let timestamp = PrimitiveDateTime::parse(timestamp, TIMESTAMP).ok()?;

@@ -3,7 +3,6 @@ pub mod atomic_file;
 pub mod axis;
 pub mod byte_size;
 pub mod columns;
-#[cfg(core_manage)]
 pub mod confirmation;
 #[cfg_attr(not(core_manage), allow(dead_code))]
 pub mod editor;
@@ -20,7 +19,7 @@ pub mod selection;
 #[cfg(core_manage)]
 pub mod sha256;
 pub mod shell;
-#[cfg(all(core_manage, unix))]
+#[cfg_attr(windows, path = "signal_windows.rs")]
 pub mod signal;
 #[cfg(test)]
 pub mod test;
