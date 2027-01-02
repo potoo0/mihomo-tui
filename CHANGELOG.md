@@ -1,3 +1,33 @@
+## 0.7.0 - 2027-01-02
+
+### Breaking Changes
+
+- **Provider tabs are no longer valid startup tabs.** The TUI will fail to start if `ui.startup-tab` still names a provider tab. Replace `ProxyProviders` or `Pxy-Pr` with `Proxies`, and `RuleProviders` or `R-Pr` with `Rules`. Press `Tab` or `Shift+Tab` within either tab to switch views.
+- **Saved runtime preferences reset on upgrade.** Schema v2 does not migrate v1 settings. With `runtime-config` enabled, the TUI backs up the old file (e.g. `config.runtime.yaml.v1.bak-<timestamp>`) and starts with your main configuration and defaults. Reapply any preferences you want to keep.
+
+### Features
+
+- **Manage**
+  - Add Profiles from URLs or local files, refresh their contents, and bind reusable Overrides in the order you want them applied.
+  - On Linux, configure `manage` to run Mihomo directly or as a systemd service. Open the TUI even when the Core is offline, then start, stop, or restart it from **Manage → Service**.
+  - Preview the merged configuration with your API settings. On Linux, applying a Profile validates the configuration, writes it to disk, and reloads a running Core. The TUI tracks the applied Profile and skips unchanged configurations.
+  - Warn in the preview when the API listens on all interfaces without a secret.
+- **CLI**
+  - On Linux and macOS, download and verify Mihomo releases with `mihomo-tui core download`. Configure optional mirrors with `github-mirrors`.
+  - On Linux, use `mihomo-tui core` to install a systemd service, check Core status, or start, stop, and restart Mihomo.
+  - Use `mihomo-tui core uninstall` for the managed Core or `mihomo-tui uninstall` to also remove the TUI. Both commands offer optional file cleanup.
+  - Use `mihomo-tui update` for self-updates. The `--update` flag is deprecated.
+- **Configuration schemas** for desktop and Android are available as release assets. Use `config.schema.json` or `config.android.schema.json` for editor validation and completion.
+
+### Improvements
+
+- Cycle through top-level tabs with `]` or `Ctrl+Tab` to move forward and `[` or `Ctrl+Shift+Tab` to move backward. ([#48](https://github.com/potoo0/mihomo-tui/issues/48))
+- Show the active sort order in proxy and proxy provider detail titles.
+- Scroll horizontally in connection details and proxy JSON previews.
+- Press `s` in Logs to select the `silent` level.
+- Support commands with arguments in `$EDITOR`, such as `code --wait`.
+- Preserve saved settings for unopened views when updating the runtime configuration.
+
 ## 0.6.1 - 2026-11-14
 
 ### Features
