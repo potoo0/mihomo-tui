@@ -97,8 +97,8 @@ Commands:
 
 Options:
   -c, --config <CONFIG_FILE>
-          Path to config file (default: /home/wsl/.config/mihomo-tui/config.yaml). Runtime UI/proxy settings are saved
-          to the sidecar file next to it (default: /home/wsl/.config/mihomo-tui/config.runtime.yaml), unless runtime-config is false
+          Path to config file (default: /home/you/.config/mihomo-tui/config.yaml). Runtime UI/proxy settings are saved
+          to the sidecar file next to it (default: /home/you/.config/mihomo-tui/config.runtime.yaml), unless runtime-config is false
       --runtime-config [<BOOL>]
           Load and save runtime UI/proxy settings (no value means true; omitted uses config) [possible values: true, false]
       --update
@@ -178,36 +178,33 @@ For the full default config, see [.config/config.yaml](./.config/config.yaml).
 
 ### Manage a local Core on Linux
 
-Add the Core paths to your TUI configuration. Relative paths are resolved from the
-directory containing it. Only the executable has to exist: `mihomo-tui core download`
-installs it, Mihomo creates `data-dir` itself, and the first Profile Apply writes
-`config-path`.
+To run Mihomo under your own account, add this block to your TUI configuration and
+adjust the paths. Relative paths resolve from the directory containing that file.
 
 ```yaml
 manage:
-  mode: direct # or service, a systemd unit installed with `mihomo-tui core install`
+  mode: direct
   core-path: /home/you/.local/bin/mihomo
+  # Use a dedicated data directory. Its path must include a directory named mihomo.
   data-dir: /home/you/.config/mihomo
   config-path: /home/you/.config/mihomo/config.yaml
   log-max-archives: 8
 ```
 
-Set `mihomo-api` to the controller that configuration exposes. With `manage` set, the TUI
-starts even while the Core is unreachable and says so instead of exiting, so the Manage
-tab can bring it up. Mihomo keeps running after the TUI exits.
+Use HTTP or a Unix socket for `mihomo-api`. Applying a Profile configures the Core's
+controller from this setting and currently does not support HTTPS. Make sure the
+endpoint belongs to the Core you manage. The TUI does not check this.
 
-On Linux, `service` mode reads unit properties over the D-Bus system bus and uses
-`systemctl` to install, remove and control the service. `direct` mode needs neither.
+1. If Mihomo is missing, run `mihomo-tui core download` to install it at `core-path`.
+2. Open `mihomo-tui` and go to **Manage → Profiles**. Add a Profile from a URL or local
+   file, optionally bind Overrides, then preview and apply it. This writes the
+   configuration to `config-path`.
+3. Start Mihomo from **Manage → Service**. It keeps running after you exit the TUI.
 
-`mihomo-api` and `manage.*` are independent. The TUI injects the configured API endpoint
-into the managed configuration, but it does not verify that the process listening on
-`mihomo-api` is the managed Core. Point them at the same Core if you want the TUI to display
-and reload the Core that Manage controls.
+Press `?` in the main view to see the shortcuts.
 
-Direct confirms the Mihomo executable's fingerprint on first use and whenever the binary
-or its path changes; a user-owned executable in your home directory is trusted without
-asking when its path is private and it carries no file capabilities. Stop only ever
-signals the process this tool started, never an external Mihomo.
+For a systemd service, use the `mode: service` example in
+[.config/config.yaml](./.config/config.yaml) and run `mihomo-tui core install`.
 
 ### Uninstall
 

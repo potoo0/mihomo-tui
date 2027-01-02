@@ -209,9 +209,43 @@ impl HelpComponent {
             HelpRow::key_entry("Enter", "help.dns.query_records"),
             HelpRow::key_entry("Left, Right", "help.dns.select_type"),
             HelpRow::key_entry("k / Up, j / Down", "help.dns.scroll_answers"),
-            HelpRow::Empty,
-            HelpRow::Empty,
         ]);
+        #[cfg(core_manage)]
+        rows.extend([
+            HelpRow::Empty,
+            HelpRow::key_title("help.section.manage"),
+            HelpRow::entry("manage", "help.manage.requirement"),
+            HelpRow::Empty,
+            HelpRow::key_title("help.section.service"),
+            HelpRow::key_entry("s", "help.service.start"),
+            HelpRow::key_entry("r", "help.service.restart"),
+            HelpRow::key_entry("x", "help.service.stop"),
+            HelpRow::Empty,
+            HelpRow::key_title("help.section.profiles"),
+            HelpRow::key_entry("a, e, d", "help.profiles.edit"),
+            HelpRow::key_entry("u", "help.profiles.update"),
+            HelpRow::key_entry("o", "help.profiles.bindings"),
+            HelpRow::key_entry("v", "help.profiles.preview"),
+            HelpRow::key_entry("Enter", "help.profiles.apply"),
+            HelpRow::Empty,
+            HelpRow::key_title("help.section.override_bindings"),
+            HelpRow::key_entry("Space", "help.override_bindings.toggle"),
+            HelpRow::key_entry("Ctrl+Up, Ctrl+Down", "help.override_bindings.reorder"),
+            HelpRow::key_entry("v", "help.override_bindings.view"),
+            HelpRow::key_entry("Enter", "help.override_bindings.save"),
+            HelpRow::Empty,
+            HelpRow::key_title("help.section.overrides"),
+            HelpRow::key_entry("a, e, d", "help.overrides.edit"),
+            HelpRow::Empty,
+            HelpRow::key_title("help.section.override_editor"),
+            HelpRow::key_entry("Shift+Tab, Tab", "help.common.switch_subtab"),
+            HelpRow::key_entry("Left, Right", "help.override_editor.switch_list"),
+            HelpRow::key_entry("Ctrl+Up, Ctrl+Down", "help.override_editor.reorder"),
+            HelpRow::key_entry("e", "help.override_editor.edit_yaml"),
+            HelpRow::key_entry("r", "help.override_editor.revert"),
+            HelpRow::key_entry("Enter", "help.override_editor.save"),
+        ]);
+        rows.extend([HelpRow::Empty, HelpRow::Empty]);
         rows
     }
 

@@ -349,6 +349,22 @@ help.input.navigate_fields: 切换输入项
 help.input.yank_deleted_word: 粘贴上次删除的词
 help.key: 按键
 help.logs.filter_level: 筛选日志级别：error、warn、info、debug
+help.manage.requirement: 配置此项后可控制内核、应用配置方案
+help.override_bindings.toggle: 绑定或解绑选中的覆写
+help.override_bindings.reorder: 调整绑定顺序，覆写按此顺序依次应用
+help.override_bindings.view: 查看选中覆写的 YAML
+help.override_bindings.save: 保存绑定及顺序
+help.override_editor.switch_list: 切换前置、追加、删除
+help.override_editor.reorder: 上下移动选中的列表条目
+help.override_editor.edit_yaml: 使用外部编辑器编辑 YAML
+help.override_editor.revert: 放弃无效的修改
+help.override_editor.save: 保存覆写
+help.overrides.edit: 新增、编辑、删除覆写
+help.profiles.edit: 新增、编辑、删除配置方案
+help.profiles.update: 从来源更新配置方案，不会自动应用
+help.profiles.bindings: 管理覆写绑定
+help.profiles.preview: 预览最终生成的配置
+help.profiles.apply: 预览配置，再次按回车应用
 help.proxies.open_settings: 打开代理设置
 help.proxies.refresh: 刷新代理
 help.proxies.test: 测试代理延迟
@@ -374,11 +390,20 @@ help.section.dns_query: '## DNS 查询'
 help.section.filter_syntax: 筛选语法
 help.section.input_box: 输入框
 help.section.logs: '# 日志'
+help.section.manage: '# 管理'
+help.section.override_bindings: '## 覆写绑定'
+help.section.override_editor: '## 覆写编辑'
+help.section.overrides: '## 覆写'
+help.section.profiles: '## 配置方案'
 help.section.proxies: '# 代理'
 help.section.proxy_detail: '## 代理详情'
 help.section.proxy_providers: '## 订阅'
 help.section.rule_providers: '## 规则集合'
 help.section.rules: '# 规则'
+help.section.service: '## 服务'
+help.service.start: 启动内核
+help.service.restart: 重启内核
+help.service.stop: 停止内核
 help.version: 版本
 
 shortcuts.all: 全选

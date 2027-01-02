@@ -349,6 +349,22 @@ help.input.navigate_fields: navigate fields
 help.input.yank_deleted_word: yank last deleted word
 help.key: Key
 help.logs.filter_level: 'filter log level: error, warn, info, debug'
+help.manage.requirement: required for Core controls and Apply
+help.override_bindings.toggle: bind or unbind the selected Override
+help.override_bindings.reorder: set the order for applying Overrides
+help.override_bindings.view: view the selected Override as YAML
+help.override_bindings.save: save bindings and their order
+help.override_editor.switch_list: switch between Prepend, Append and Delete
+help.override_editor.reorder: move the selected list entry up or down
+help.override_editor.edit_yaml: edit YAML in an external editor
+help.override_editor.revert: discard invalid edits
+help.override_editor.save: save the Override
+help.overrides.edit: add, edit or delete an Override
+help.profiles.edit: add, edit or delete a Profile
+help.profiles.update: update from source without applying
+help.profiles.bindings: manage Override bindings
+help.profiles.preview: preview the generated configuration
+help.profiles.apply: preview, then press Enter again to apply
 help.proxies.open_settings: open proxy settings
 help.proxies.refresh: refresh proxies
 help.proxies.test: test proxy
@@ -374,11 +390,20 @@ help.section.dns_query: '## DNS Query'
 help.section.filter_syntax: filter syntax
 help.section.input_box: input box
 help.section.logs: '# Logs (Log)'
+help.section.manage: '# Manage (Mng)'
+help.section.override_bindings: '## Override Bindings'
+help.section.override_editor: '## Override Editor'
+help.section.overrides: '## Overrides'
+help.section.profiles: '## Profiles'
 help.section.proxies: '# Proxies (Pxy)'
 help.section.proxy_detail: '## Proxy Detail'
 help.section.proxy_providers: '## ProxyProviders'
 help.section.rule_providers: '## RuleProviders'
 help.section.rules: '# Rules (Rule)'
+help.section.service: '## Service'
+help.service.start: start the Core
+help.service.restart: restart the Core
+help.service.stop: stop the Core
 help.version: Version
 
 shortcuts.all: all
