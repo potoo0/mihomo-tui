@@ -298,10 +298,6 @@ fn language_shortcut_respects_focused_input_and_modifiers() {
             .unwrap()
             .is_none()
     );
-    assert!(matches!(
-        root.handle_key_event(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL)).unwrap(),
-        Some(Action::Tick)
-    ));
 }
 
 #[tokio::test]
@@ -341,6 +337,75 @@ fn numbers_follow_top_level_order_and_zero_is_not_a_tab() {
                 .is_none()
         );
     }
+}
+
+#[test]
+fn tab_shortcuts_cycle_in_header_order() {
+    let (mut root, _rx) = test_root();
+    let ctrl_shift = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
+    for (current, next) in TABS.iter().copied().zip(TABS.iter().copied().cycle().skip(1)) {
+        root.current_tab = current;
+        for key in
+            [KeyEvent::from(KeyCode::Char(']')), KeyEvent::new(KeyCode::Tab, KeyModifiers::CONTROL)]
+        {
+            let action = root.handle_key_event(key).unwrap();
+            assert!(matches!(action, Some(Action::TabSwitch(id)) if id == next));
+        }
+        root.current_tab = next;
+        for key in [
+            KeyEvent::from(KeyCode::Char('[')),
+            KeyEvent::new(KeyCode::BackTab, ctrl_shift),
+            KeyEvent::new(KeyCode::Tab, ctrl_shift),
+            KeyEvent::new(KeyCode::BackTab, KeyModifiers::CONTROL),
+        ] {
+            let action = root.handle_key_event(key).unwrap();
+            assert!(matches!(action, Some(Action::TabSwitch(id)) if id == current));
+        }
+    }
+}
+
+#[test]
+fn tab_shortcuts_leave_plain_tab_and_popups_alone() {
+    let (mut root, mut rx) = test_root();
+    for key in [KeyEvent::from(KeyCode::Tab), KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT)]
+    {
+        assert!(root.handle_key_event(key).unwrap().is_none());
+    }
+
+    dispatch(&mut root, &mut rx, Action::Help);
+    for key in [
+        KeyEvent::from(KeyCode::Char('[')),
+        KeyEvent::from(KeyCode::Char(']')),
+        KeyEvent::new(KeyCode::Tab, KeyModifiers::CONTROL),
+        KeyEvent::new(KeyCode::BackTab, KeyModifiers::CONTROL | KeyModifiers::SHIFT),
+    ] {
+        assert!(root.handle_key_event(key).unwrap().is_none());
+    }
+}
+
+#[test]
+fn popup_blocks_main_shortcuts_before_focus_is_delivered() {
+    let (mut root, _rx) = test_root();
+    let clear_idle = KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    let update = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    assert!(matches!(root.handle_key_event(clear_idle).unwrap(), Some(Action::Tick)));
+    assert!(matches!(root.handle_key_event(update).unwrap(), Some(Action::AppUpdateRequest)));
+
+    root.update(Action::Help).unwrap();
+    assert!(root.focused.is_none());
+    for key in [
+        clear_idle,
+        update,
+        KeyEvent::from(KeyCode::Char('q')),
+        KeyEvent::from(KeyCode::Char('?')),
+        KeyEvent::from(KeyCode::Char('L')),
+        KeyEvent::from(KeyCode::Char('3')),
+        KeyEvent::from(KeyCode::Char(']')),
+    ] {
+        assert!(root.handle_global_shortcut(key).is_none());
+    }
+    let quit = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    assert!(matches!(root.handle_key_event(quit).unwrap(), Some(Action::Quit)));
 }
 
 #[test]
@@ -389,6 +454,11 @@ fn filter_focus_exclusively_handles_keys_until_enter_or_escape() {
             KeyEvent::from(KeyCode::Char('?')),
             KeyEvent::from(KeyCode::Char('3')),
             KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT),
+            KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL),
+            KeyEvent::from(KeyCode::Char('[')),
+            KeyEvent::from(KeyCode::Char(']')),
+            KeyEvent::new(KeyCode::Tab, KeyModifiers::CONTROL),
+            KeyEvent::new(KeyCode::BackTab, KeyModifiers::CONTROL | KeyModifiers::SHIFT),
             KeyEvent::from(KeyCode::Tab),
             KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT),
         ] {
@@ -401,7 +471,7 @@ fn filter_focus_exclusively_handles_keys_until_enter_or_escape() {
         assert!(root.popups.is_empty());
         // The real filter must receive the text, rather than root simply dropping keys.
         dispatch(&mut root, &mut rx, Action::Tick);
-        assert_eq!(*patterns.lock().unwrap(), [Some("q?3L".into())]);
+        assert_eq!(*patterns.lock().unwrap(), [Some("q?3L[]".into())]);
 
         let action = root.handle_key_event(KeyEvent::from(exit)).unwrap().unwrap();
         assert!(matches!(action, Action::Unfocus(FocusTarget::Filter)));

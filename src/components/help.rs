@@ -102,6 +102,8 @@ impl HelpComponent {
             HelpRow::key_entry("q", "help.common.quit_or_close_help"),
             HelpRow::key_entry("Ctrl+c", "help.common.quit_program"),
             HelpRow::key_entry("Number", "help.common.switch_tab"),
+            HelpRow::key_entry("[ / Ctrl+Shift+Tab", "help.common.previous_tab"),
+            HelpRow::key_entry("] / Ctrl+Tab", "help.common.next_tab"),
             HelpRow::key_entry("Tab / Shift+Tab", "help.common.switch_subtab"),
             HelpRow::key_entry("k / Up, j / Down", "help.common.vertical_navigation"),
             HelpRow::key_entry("h / Left, l / Right", "help.common.horizontal_navigation"),

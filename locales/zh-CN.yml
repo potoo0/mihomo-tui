@@ -296,6 +296,8 @@ help.common.page_navigation: 向上 / 向下翻页
 help.common.quit_or_close_help: 退出主界面 / 关闭帮助
 help.common.quit_program: 退出程序
 help.common.switch_tab: 切换页签
+help.common.previous_tab: 上一个页签
+help.common.next_tab: 下一个页签
 help.common.switch_subtab: 切换子页 / 面板
 help.common.vertical_navigation: 上下移动
 help.config.discard_changes: 放弃修改并重新加载

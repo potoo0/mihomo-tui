@@ -277,28 +277,47 @@ impl RootComponent {
         self.connections.stop_if_unused(self.current_tab, has_idle_consumer);
     }
 
+    fn cycle_tab(&self, delta: isize) -> Option<Action> {
+        let current = TABS.iter().position(|&tab| tab == self.current_tab)?;
+        let next = (current as isize + delta).rem_euclid(TABS.len() as isize);
+        Some(Action::TabSwitch(TABS[next as usize]))
+    }
+
     fn handle_global_shortcut(&mut self, key: KeyEvent) -> Option<Action> {
-        if key.modifiers.contains(KeyModifiers::CONTROL) {
-            match key.code {
-                KeyCode::Char('c') => return Some(Action::Quit),
-                KeyCode::Char('l') => {
-                    info!("Clearing idle tabs by Ctrl+L shortcut");
-                    for id in self.idle_tabs.keys().cloned().collect::<Vec<_>>() {
-                        self.destroy_component(id);
-                    }
-                    return Some(Action::Tick);
-                }
-                KeyCode::Char('u')
-                    if key.modifiers == KeyModifiers::CONTROL
-                        && self.popups.is_empty()
-                        && self.focused.is_none() =>
-                {
-                    return Some(Action::AppUpdateRequest);
-                }
-                _ => {}
-            }
+        if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+            return Some(Action::Quit);
         }
-        None
+
+        if self.focused.is_some() || !self.popups.is_empty() {
+            return None;
+        }
+
+        const CTRL_SHIFT: KeyModifiers = KeyModifiers::CONTROL.union(KeyModifiers::SHIFT);
+        match (key.code, key.modifiers) {
+            (KeyCode::Char('l'), KeyModifiers::CONTROL) => {
+                info!("Clearing idle tabs by Ctrl+L shortcut");
+                for id in self.idle_tabs.keys().cloned().collect::<Vec<_>>() {
+                    self.destroy_component(id);
+                }
+                Some(Action::Tick)
+            }
+            (KeyCode::Char('u'), KeyModifiers::CONTROL) => Some(Action::AppUpdateRequest),
+            (KeyCode::Char('q'), _) => Some(Action::Quit),
+            (KeyCode::Char('?'), _) => Some(Action::Help),
+            (KeyCode::Char('L'), KeyModifiers::NONE | KeyModifiers::SHIFT) => {
+                Some(Action::LanguageSelect)
+            }
+            (KeyCode::Char('['), KeyModifiers::NONE)
+            | (KeyCode::BackTab, KeyModifiers::CONTROL)
+            | (KeyCode::Tab | KeyCode::BackTab, CTRL_SHIFT) => self.cycle_tab(-1),
+            (KeyCode::Char(']'), KeyModifiers::NONE) | (KeyCode::Tab, KeyModifiers::CONTROL) => {
+                self.cycle_tab(1)
+            }
+            (KeyCode::Char(c @ '1'..='9'), _) => {
+                TABS.get(usize::from(c as u8 - b'1')).copied().map(Action::TabSwitch)
+            }
+            _ => None,
+        }
     }
 }
 
@@ -319,36 +338,14 @@ impl Component for RootComponent {
     }
 
     fn handle_key_event(&mut self, key: KeyEvent) -> Result<Option<Action>> {
-        // handle global shortcuts
         if let Some(action) = self.handle_global_shortcut(key) {
             return Ok(Some(action));
         }
 
-        // The focused component exclusively handles key events.
         if let Some(focused) = self.focused {
             return self.get_or_start(focused)?.handle_key_event(key);
         }
 
-        match key.code {
-            KeyCode::Char('q') => return Ok(Some(Action::Quit)),
-            KeyCode::Char('?') => return Ok(Some(Action::Help)),
-            KeyCode::Char('L')
-                if matches!(key.modifiers, KeyModifiers::NONE | KeyModifiers::SHIFT) =>
-            {
-                return Ok(Some(Action::LanguageSelect));
-            }
-            KeyCode::Char(c) if c.is_ascii_digit() => {
-                let index = (c as u8 - b'0') as usize;
-                if self.popups.is_empty()
-                    && let Some(tab) =
-                        index.checked_sub(1).and_then(|index| TABS.get(index)).copied()
-                {
-                    return Ok(Some(Action::TabSwitch(tab)));
-                }
-                return Ok(None);
-            }
-            _ => {}
-        }
         debug!("Try handling key event: tab={:?}, key={:?}", self.current_tab, key);
         self.get_or_start(self.current_tab)?.handle_key_event(key)
     }

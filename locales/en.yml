@@ -296,6 +296,8 @@ help.common.page_navigation: page up, down
 help.common.quit_or_close_help: Quit from the main view / close help
 help.common.quit_program: Quit program
 help.common.switch_tab: switch to tab
+help.common.previous_tab: previous tab
+help.common.next_tab: next tab
 help.common.switch_subtab: switch subtabs / panes
 help.common.vertical_navigation: vertical navigation where available
 help.config.discard_changes: discard changes and reload config
