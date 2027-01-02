@@ -87,7 +87,6 @@ jobs:
           cross-version: 65fe72b0cdb1e7e0cc0652517498d4389cc8f5cf
           target: ${{ matrix.platform.target }}
           args: "--locked --release ${{ matrix.platform.features }}"
-          strip: true
 
       - name: Publish artifacts and release
         uses: houseabsolute/actions-rust-release@v0

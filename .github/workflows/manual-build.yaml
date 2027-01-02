@@ -37,7 +37,6 @@ jobs:
           cross-version: 65fe72b0cdb1e7e0cc0652517498d4389cc8f5cf
           target: ${{ inputs.target }}
           args: "--locked --release ${{ inputs.features }}"
-          strip: true
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

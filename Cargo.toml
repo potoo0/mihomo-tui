@@ -2,7 +2,10 @@
 name = "mihomo-tui"
 version = "0.6.1"
 repository = "https://github.com/potoo0/mihomo-tui"
+
 edition = "2024"
+rust-version = "1.101"
+
 build = "build.rs"
 default-run = "mihomo-tui"
 
@@ -111,3 +114,9 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[profile.release]
+strip = true
+trim-paths = "object"
+codegen-units = 1
+lto = "fat"
