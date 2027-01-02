@@ -53,7 +53,8 @@ fn matches_process(path: &Path, target: Option<(u64, u64)>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::process::{Child, Command};
+    use std::os::unix::process::CommandExt;
+    use std::process::{Child, Command, Stdio};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -64,9 +65,12 @@ mod tests {
     /// Starts a stand-in for a long-running process. An executable that was written a moment
     /// ago can still be reported as busy, so keep trying until the kernel releases it.
     fn spawn(program: &Path) -> Result<Child> {
+        // The copied shell waits for input until Child::wait closes the pipe.
+        let mut command = Command::new(program);
+        command.arg0("sh").arg("-s").stdin(Stdio::piped());
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            match Command::new(program).arg("30").spawn() {
+            match command.spawn() {
                 Ok(child) => return Ok(child),
                 Err(error)
                     if error.raw_os_error() == Some(libc::ETXTBSY) && Instant::now() < deadline =>
@@ -99,19 +103,12 @@ mod tests {
             return Ok(());
         }
         let directory = tempfile::tempdir()?;
-        let sleep = std::env::var_os("PATH")
-            .and_then(|path| {
-                std::env::split_paths(&path)
-                    .map(|directory| directory.join("sleep"))
-                    .find(|path| path.is_file())
-            })
-            .context("Find sleep in PATH")?;
         let missing = directory.path().join("missing");
         assert_eq!(find_external(&missing)?, None);
 
         // The executable identity matches whatever the process is called.
         let copy = directory.path().join("fake-core");
-        fs::copy(&sleep, &copy)?;
+        fs::copy("/bin/sh", &copy)?;
         let mut child = spawn(&copy)?;
         assert_eq!(find_external(&copy)?, Some(child.id()));
         // A cached PID must still match the requested executable.
@@ -121,21 +118,18 @@ mod tests {
         // Once the cached process exits, a new scan must find its replacement.
         let mut replacement = spawn(&copy)?;
         assert_eq!(find_external(&copy)?, Some(child.id()));
-        child.kill()?;
-        child.wait()?;
+        assert!(child.wait()?.success());
         assert_eq!(find_external(&copy)?, Some(replacement.id()));
-        replacement.kill()?;
-        replacement.wait()?;
+        assert!(replacement.wait()?.success());
         assert_eq!(find_external(&copy)?, None);
 
         // A process name match needs no access to the executable.
         let named = directory.path().join("mihomo");
-        fs::copy(&sleep, &named)?;
+        fs::copy("/bin/sh", &named)?;
         let mut child = spawn(&named)?;
         assert_eq!(find_external(&named)?, Some(child.id()));
         assert_eq!(find_external(Path::new("/nonexistent/mihomo"))?, Some(child.id()));
-        child.kill()?;
-        child.wait()?;
+        assert!(child.wait()?.success());
         Ok(())
     }
 }

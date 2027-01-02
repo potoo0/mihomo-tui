@@ -517,7 +517,7 @@ mod tests {
         );
         assert!(!outside.data_dir_contains(&outside.config_directory()));
 
-        assert_eq!(paths(PathBuf::from("/config.yaml")).config_directory(), Path::new("/"));
+        assert_eq!(paths(PathBuf::from("/config.yaml")).config_directory(), fs::canonicalize("/")?);
         Ok(())
     }
 

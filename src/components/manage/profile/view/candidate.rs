@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use ratatui::text::Span;
-use tempfile::NamedTempFile;
+use tempfile::TempPath;
 
 use crate::app::action::Action;
 use crate::config::MihomoApiConfig;
@@ -13,7 +13,7 @@ use crate::utils::editor::resolve_viewer;
 use crate::utils::{atomic_file, sha256};
 
 pub(super) struct Candidate {
-    pub(super) file: NamedTempFile,
+    path: TempPath,
     pub(super) yaml: Arc<str>,
     /// Lowercase hex SHA-256 of `yaml`.
     pub(super) digest: String,
@@ -31,18 +31,22 @@ impl Candidate {
             .tempfile()
             .context("Could not create the candidate file")?;
         file.write_all(yaml.as_bytes()).context("Could not write the candidate file")?;
+        // Close the handle so Windows can replace the file when reopening the viewer.
+        let path = file.into_temp_path();
         let digest = sha256::hex(yaml.as_bytes());
         let (total_lines, max_width) = yaml
             .lines()
             .fold((0, 0), |(count, width), line| (count + 1, width.max(Span::raw(line).width())));
-        Ok(Self { file, yaml: yaml.into(), digest, total_lines, max_width, unprotected_api })
+        Ok(Self { path, yaml: yaml.into(), digest, total_lines, max_width, unprotected_api })
     }
 
     pub(super) fn open_in_viewer(&self) -> Result<Action> {
-        let path = self.file.path();
-        atomic_file::write(path, self.yaml.as_bytes())
+        atomic_file::write(&self.path, self.yaml.as_bytes())
             .context("Could not write the candidate file")?;
-        Ok(Action::SpawnExternalEditor { editor: resolve_viewer(), filepath: path.to_owned() })
+        Ok(Action::SpawnExternalEditor {
+            editor: resolve_viewer(),
+            filepath: self.path.to_path_buf(),
+        })
     }
 }
 
@@ -86,10 +90,7 @@ mod tests {
         let preview = Candidate::load(&storage, &id, &api)?;
         assert!(!preview.unprotected_api);
         assert_eq!(&*preview.yaml, yaml);
-        assert_eq!(
-            current_digest(&storage, &id, &api),
-            Some(sha256::hex_file(preview.file.path())?)
-        );
+        assert_eq!(current_digest(&storage, &id, &api), Some(sha256::hex_file(&preview.path)?));
         Ok(())
     }
     #[test]
@@ -142,7 +143,7 @@ mod tests {
         )?;
         let api = MihomoApiConfig { endpoint: "http://127.0.0.1:9090".parse()?, secret: None };
         let candidate = Candidate::load(&storage, &id, &api)?;
-        let path = candidate.file.path().to_owned();
+        let path = candidate.path.to_path_buf();
         std::fs::write(&path, "modified")?;
         let action = candidate.open_in_viewer()?;
         assert!(matches!(action, Action::SpawnExternalEditor { filepath, .. } if filepath == path));
