@@ -1,5 +1,6 @@
 
 [![Built With Ratatui](https://ratatui.rs/built-with-ratatui/badge.svg)](https://ratatui.rs/)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Online-FF865B?style=flat&logo=cloudflare&logoColor=white)](https://demo.mihomo-tui.workers.dev/)
 
 ## Features
 
@@ -13,7 +14,10 @@
 - Core configuration editor with JSON5 comments and integrated system actions (Reload, Restart, etc.)
 - Local Core management through Profiles, Overrides, and service control (Linux only for now)
 
-[screenshots](./docs/screenshots)
+**[Try it in your browser](https://demo.mihomo-tui.workers.dev/)** · [Screenshots](./docs/screenshots)
+
+Run mihomo-tui in an isolated Alpine Linux environment in your browser
+using WebAssembly. No installation required.
 
 ![demo](https://github.com/potoo0/mihomo-tui/releases/download/media-assets/demo.gif)
 > Generated with [Betamax](https://github.com/joshka/betamax).
